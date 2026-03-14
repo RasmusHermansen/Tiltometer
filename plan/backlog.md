@@ -4,9 +4,24 @@ Last updated: 2026-03-14
 
 ## Next Up
 
-(No pending items — session functionality complete)
+- Discord live testing
+- Multi-session support
+- Session export/import
 
 ## Completed
+
+### Dashboard Pipeline Control Panel — 2026-03-14
+- `PipelineManager` state machine (IDLE→STARTING→RUNNING→STOPPING→ERROR) with asyncio.Lock
+- `PIPELINE_STATE_CHANGED` event for real-time state updates to dashboard
+- Control API: GET /api/devices, /api/models, /api/pipeline/{state,config}, PUT config, POST start/stop
+- 5 new Pydantic schemas (DeviceInfo, ModelsInfo, PipelineStateResponse, PipelineConfigResponse, PipelineConfigUpdate)
+- WebSocket broadcasts `pipeline_state` messages
+- `__main__.py` refactored: server starts alone, pipeline started from UI or --autostart flag
+- `config.py`: added `autostart` field
+- Dashboard control panel: audio source, microphone device, Whisper model/device/compute, sentiment model selects
+- Control panel collapses to compact bar when running, expands when idle
+- Pipeline lifecycle logic extracted from `__main__.py` into `PipelineManager`
+- 30 new tests (15 pipeline_manager, 15 control API), 338 total passing, mypy strict, ruff clean
 
 ### Session Start/Stop Controls — 2026-03-14
 - `InfluenceEngine.reset()` clears speaker state and group history for new sessions

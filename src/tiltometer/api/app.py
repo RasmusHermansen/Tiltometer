@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from tiltometer.events import EventBus
     from tiltometer.influence.engine import InfluenceEngine
     from tiltometer.persistence.protocol import SessionRepository
+    from tiltometer.pipeline_manager import PipelineManager
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,7 @@ def create_app(
     repo: SessionRepository | None = None,
     session_state: SessionState | None = None,
     influence_engine: InfluenceEngine | None = None,
+    pipeline_manager: PipelineManager | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -41,6 +43,7 @@ def create_app(
         repo: Optional session repository for historical queries.
         session_state: Optional external session state; creates new if None.
         influence_engine: Optional influence engine for session reset.
+        pipeline_manager: Optional pipeline manager for control endpoints.
 
     Returns:
         Configured FastAPI application.
@@ -74,6 +77,13 @@ def create_app(
         audio_source_name=settings.audio_source,
     )
     app.include_router(router)
+
+    # Pipeline control routes
+    if pipeline_manager is not None:
+        from tiltometer.api.control import create_control_router
+
+        control_router = create_control_router(pipeline_manager)
+        app.include_router(control_router)
 
     # WebSocket endpoint
     @app.websocket("/ws")

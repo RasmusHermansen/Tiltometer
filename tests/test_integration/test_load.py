@@ -117,7 +117,7 @@ class TestConcurrentLoad:
 
         async def on_transcription(result: Any, meta: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
-            from tiltometer.__main__ import _build_sentiment_payload
+            from tiltometer.pipeline_manager import _build_sentiment_payload
 
             payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
@@ -154,7 +154,7 @@ class TestConcurrentLoad:
 
         async def on_transcription(result: Any, meta: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
-            from tiltometer.__main__ import _build_sentiment_payload
+            from tiltometer.pipeline_manager import _build_sentiment_payload
 
             payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
@@ -193,7 +193,7 @@ class TestConcurrentLoad:
 
         async def on_transcription(result: Any, meta: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
-            from tiltometer.__main__ import _build_sentiment_payload
+            from tiltometer.pipeline_manager import _build_sentiment_payload
 
             payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)

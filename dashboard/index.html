@@ -34,6 +34,61 @@
 
     <!-- Live View (existing panels) -->
     <main id="live-view">
+        <section id="control-panel" class="panel">
+            <h2>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Pipeline Control
+            </h2>
+            <div id="ctl-form">
+                <div class="control-grid">
+                    <label for="ctl-audio-source">Audio Source</label>
+                    <select id="ctl-audio-source" onchange="toggleMicDeviceRow()">
+                        <option value="microphone">microphone</option>
+                        <option value="discord">discord</option>
+                    </select>
+
+                    <label for="ctl-mic-device" id="ctl-mic-row-label">Microphone</label>
+                    <div id="ctl-mic-row">
+                        <select id="ctl-mic-device">
+                            <option value="">Loading...</option>
+                        </select>
+                    </div>
+
+                    <label for="ctl-whisper-model">Whisper Model</label>
+                    <select id="ctl-whisper-model">
+                        <option value="large-v3-turbo">large-v3-turbo</option>
+                    </select>
+
+                    <label for="ctl-whisper-device">Whisper Device</label>
+                    <select id="ctl-whisper-device">
+                        <option value="cuda">cuda</option>
+                        <option value="cpu">cpu</option>
+                    </select>
+
+                    <label for="ctl-whisper-compute">Compute Type</label>
+                    <select id="ctl-whisper-compute">
+                        <option value="float16">float16</option>
+                    </select>
+
+                    <label for="ctl-sentiment-model">Sentiment Model</label>
+                    <select id="ctl-sentiment-model">
+                        <option value="SamLowe/roberta-base-go_emotions">SamLowe/roberta-base-go_emotions</option>
+                    </select>
+                </div>
+            </div>
+            <div id="ctl-compact" style="display:none">
+                <span class="ctl-running-indicator">
+                    <span class="ctl-running-dot"></span>
+                    Pipeline running
+                </span>
+            </div>
+            <div class="ctl-actions">
+                <span id="ctl-status" class="ctl-status">Ready</span>
+                <button id="ctl-start" class="session-btn start" onclick="startPipeline()">Start Pipeline</button>
+                <button id="ctl-stop" class="session-btn stop" onclick="stopPipeline()" style="display:none">Stop Pipeline</button>
+            </div>
+        </section>
+
         <section id="audio-panel" class="panel">
             <h2>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
@@ -159,6 +214,7 @@
     </main>
 
     <script src="/audio.js"></script>
+    <script src="/control.js"></script>
     <script src="/sessions.js"></script>
     <script src="/app.js"></script>
     <script src="/charts.js"></script>

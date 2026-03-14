@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from tiltometer.events import (
     AUDIO_ACTIVITY,
     INFLUENCE_UPDATED,
+    PIPELINE_STATE_CHANGED,
     SENTIMENT_ANALYZED,
     SESSION_STARTED,
     SESSION_STOPPED,
@@ -39,6 +40,7 @@ class ConnectionManager:
         self._event_bus.subscribe(AUDIO_ACTIVITY, self._on_audio_activity)
         self._event_bus.subscribe(SESSION_STARTED, self._on_session_started)
         self._event_bus.subscribe(SESSION_STOPPED, self._on_session_stopped)
+        self._event_bus.subscribe(PIPELINE_STATE_CHANGED, self._on_pipeline_state)
 
     def unsubscribe(self) -> None:
         """Unsubscribe from events."""
@@ -47,6 +49,7 @@ class ConnectionManager:
         self._event_bus.unsubscribe(AUDIO_ACTIVITY, self._on_audio_activity)
         self._event_bus.unsubscribe(SESSION_STARTED, self._on_session_started)
         self._event_bus.unsubscribe(SESSION_STOPPED, self._on_session_stopped)
+        self._event_bus.unsubscribe(PIPELINE_STATE_CHANGED, self._on_pipeline_state)
 
     async def connect(self, websocket: WebSocket) -> None:
         """Accept and register a WebSocket connection.
@@ -103,6 +106,10 @@ class ConnectionManager:
     async def _on_session_stopped(self, data: dict[str, Any]) -> None:
         """Handle session.stopped events."""
         await self.broadcast({"type": "session_stopped", "data": data})
+
+    async def _on_pipeline_state(self, data: dict[str, Any]) -> None:
+        """Handle pipeline.state_changed events."""
+        await self.broadcast({"type": "pipeline_state", "data": data})
 
     @property
     def connection_count(self) -> int:

@@ -57,6 +57,9 @@
             }
             if (msg.type === 'session_started') handleSessionStarted(msg.data);
             if (msg.type === 'session_stopped') handleSessionStopped(msg.data);
+            if (msg.type === 'pipeline_state' && typeof handlePipelineState === 'function') {
+                handlePipelineState(msg.data);
+            }
         };
     }
 

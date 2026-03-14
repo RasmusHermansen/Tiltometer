@@ -136,6 +136,12 @@ class TiltometerSettings(BaseSettings):
         description="PostgreSQL connection string",
     )
 
+    # --- Pipeline ---
+    autostart: bool = Field(
+        default=False,
+        description="Automatically start pipeline on launch",
+    )
+
     # --- Influence ---
     influence_ema_alpha: float = Field(
         default=0.3,

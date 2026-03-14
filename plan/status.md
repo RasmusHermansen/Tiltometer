@@ -1,6 +1,6 @@
 # Implementation Status
 
-## Phase: Session Start/Stop Controls Complete
+## Phase: Dashboard Pipeline Control Panel Complete
 
 Last updated: 2026-03-14
 
@@ -12,9 +12,10 @@ Last updated: 2026-03-14
 | `.gitignore` | done | N/A | |
 | `config.example.yaml` | done | N/A | |
 | `src/tiltometer/__init__.py` | done | N/A | |
-| `src/tiltometer/__main__.py` | done | N/A | Full pipeline wiring + session lifecycle + transcription gating |
-| `src/tiltometer/config.py` | done | done | YAML source + env override + defaults |
-| `src/tiltometer/events.py` | done | done | Async pub/sub + concurrent variant + AUDIO_ACTIVITY event |
+| `src/tiltometer/__main__.py` | done | N/A | Refactored: server-only start, PipelineManager, --autostart flag |
+| `src/tiltometer/config.py` | done | done | YAML source + env override + defaults + autostart field |
+| `src/tiltometer/events.py` | done | done | Async pub/sub + concurrent variant + PIPELINE_STATE_CHANGED event |
+| `src/tiltometer/pipeline_manager.py` | done | done | Pipeline lifecycle state machine (IDLE→STARTING→RUNNING→STOPPING) |
 | `tests/conftest.py` | done | N/A | event_bus + settings fixtures |
 
 ## Protocols (Level 1)
@@ -75,10 +76,11 @@ Last updated: 2026-03-14
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `src/tiltometer/api/schemas.py` | done | done | 14 Pydantic response models (+ SessionControlResponse) |
-| `src/tiltometer/api/websocket.py` | done | done | ConnectionManager + EventBus broadcasting + audio_activity + session events |
+| `src/tiltometer/api/schemas.py` | done | done | 19 Pydantic models (+ DeviceInfo, ModelsInfo, PipelineState/Config/Update) |
+| `src/tiltometer/api/websocket.py` | done | done | ConnectionManager + EventBus broadcasting + pipeline_state event |
 | `src/tiltometer/api/routes.py` | done | done | REST: health, session, speakers, timeline, sessions, aggregations, start/stop |
-| `src/tiltometer/api/app.py` | done | done | FastAPI factory + lifespan + repo + session_state + influence_engine params |
+| `src/tiltometer/api/control.py` | done | done | Pipeline control: devices, models, state, config, start/stop |
+| `src/tiltometer/api/app.py` | done | done | FastAPI factory + pipeline_manager param + control router |
 
 ## Dashboard (Level 9)
 
@@ -87,7 +89,8 @@ Last updated: 2026-03-14
 | `dashboard/index.html` | done | N/A | Live/Sessions tab nav, session browser panels, aggregation visualizations, session controls |
 | `dashboard/style.css` | done | N/A | Full visual overhaul + session browser styles, aggregation grid, tables |
 | `dashboard/sessions.js` | done | N/A | Session history browser, aggregation charts, tab switching |
-| `dashboard/app.js` | done | N/A | Keyed DOM reconciliation, FLIP leaderboard, data pulse, audio_activity handler |
+| `dashboard/app.js` | done | N/A | Keyed DOM reconciliation, FLIP leaderboard, data pulse, pipeline_state handler |
+| `dashboard/control.js` | done | N/A | Pipeline control panel: config form, start/stop, WebSocket state updates |
 | `dashboard/charts.js` | done | N/A | In-place dataset reconciliation, gradient fills, animation config |
 | `dashboard/audio.js` | done | N/A | Canvas scrolling waveform + per-speaker level meters |
 

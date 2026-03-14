@@ -17,7 +17,7 @@ import pytest
 if TYPE_CHECKING:
     from pathlib import Path
 
-from tiltometer.__main__ import _subscribe_persistence
+from tiltometer.pipeline_manager import _subscribe_persistence
 from tiltometer.analysis.protocol import EmotionScore, SentimentResult
 from tiltometer.config import TiltometerSettings
 from tiltometer.events import (
@@ -146,7 +146,7 @@ class TestFullPipelineE2E:
 
         async def on_transcription(result: Any, meta: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
-            from tiltometer.__main__ import _build_sentiment_payload
+            from tiltometer.pipeline_manager import _build_sentiment_payload
 
             payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
@@ -185,7 +185,7 @@ class TestFullPipelineE2E:
 
         async def on_transcription(result: Any, meta: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
-            from tiltometer.__main__ import _build_sentiment_payload
+            from tiltometer.pipeline_manager import _build_sentiment_payload
 
             payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
@@ -223,7 +223,7 @@ class TestFullPipelineE2E:
 
         async def on_transcription(result: Any, meta: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
-            from tiltometer.__main__ import _build_sentiment_payload
+            from tiltometer.pipeline_manager import _build_sentiment_payload
 
             payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)

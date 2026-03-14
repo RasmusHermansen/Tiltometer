@@ -137,3 +137,60 @@ class SessionAggregationSchema(BaseModel):
     emotion_distribution: list[EmotionDistributionItemSchema]
     speaker_stats: list[SpeakerStatsSchema]
     influence_summary: list[InfluenceSummaryItemSchema]
+
+
+# --- Pipeline control schemas ---
+
+
+class DeviceInfo(BaseModel):
+    """Audio input device information."""
+
+    index: int
+    name: str
+    max_input_channels: int
+    default_samplerate: float
+    is_default: bool = False
+
+
+class ModelsInfo(BaseModel):
+    """Available model options for pipeline configuration."""
+
+    whisper_models: list[str]
+    whisper_devices: list[str]
+    whisper_compute_types: list[str]
+    sentiment_models: list[str]
+    audio_sources: list[str]
+
+
+class PipelineStateResponse(BaseModel):
+    """Pipeline state for API response."""
+
+    state: str
+    error: str | None = None
+    detail: str | None = None
+
+
+class PipelineConfigResponse(BaseModel):
+    """Current pipeline configuration."""
+
+    audio_source: str
+    microphone_device: int | None = None
+    whisper_model_size: str
+    whisper_device: str
+    whisper_compute_type: str
+    whisper_language: str | None = None
+    sentiment_model_name: str
+    sentiment_device: str
+
+
+class PipelineConfigUpdate(BaseModel):
+    """Partial update to pipeline configuration. All fields optional."""
+
+    audio_source: str | None = None
+    microphone_device: int | None = None
+    whisper_model_size: str | None = None
+    whisper_device: str | None = None
+    whisper_compute_type: str | None = None
+    whisper_language: str | None = None
+    sentiment_model_name: str | None = None
+    sentiment_device: str | None = None

@@ -14,6 +14,7 @@ INFLUENCE_UPDATED = "influence.updated"
 SESSION_STARTED = "session.started"
 SESSION_STOPPED = "session.stopped"
 AUDIO_ACTIVITY = "audio.activity"
+PIPELINE_STATE_CHANGED = "pipeline.state_changed"
 
 type EventCallback = Callable[[dict[str, Any]], Coroutine[Any, Any, None]]
 

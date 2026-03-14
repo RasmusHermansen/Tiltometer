@@ -139,6 +139,27 @@ class TestAudioPipeline:
         assert len(results) == 1
         np.testing.assert_array_equal(results[0][0], flush_segment)
 
+    async def test_pipeline_empty_stream_no_error(self) -> None:
+        """Empty stream (zero chunks) does not raise NameError on flush."""
+        source = _make_mock_source([])
+        settings = TiltometerSettings()
+        pipeline = AudioPipeline(source, settings)
+
+        with (
+            patch.object(pipeline._vad, "flush", return_value=[]) as mock_flush,
+            patch.object(pipeline._vad, "reset") as mock_reset,
+        ):
+            pipeline._running = True
+            results = []
+            async for seg, meta in pipeline.run():
+                results.append((seg, meta))
+
+        assert results == []
+        # flush should NOT be called when stream had no chunks
+        mock_flush.assert_not_called()
+        # reset should still be called to clean up VAD state
+        mock_reset.assert_called_once()
+
     async def test_pipeline_normalizes_chunks(self) -> None:
         """Pipeline applies normalization to each chunk."""
         # Create a 48kHz chunk that needs resampling

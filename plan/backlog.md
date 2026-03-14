@@ -12,6 +12,15 @@ Last updated: 2026-03-14
 
 ## Completed
 
+### Post-Review Fixes (Levels 2–9) — 2026-03-14
+- Fixed unbound `meta` variable in `processing/pipeline.py` when stream yields zero chunks
+- Fixed XSS in `dashboard/app.js`: replaced `innerHTML +=` with `createElement`/`textContent`
+- Fixed resource leak in `persistence/postgres.py`: close existing pool on double-init
+- Fixed silent exception swallowing in `api/websocket.py`: log + narrow catch
+- Added exponential backoff for WebSocket reconnect in `dashboard/app.js`
+- Added empty-stream test in `tests/test_processing/test_pipeline.py`
+- 189 total tests, mypy strict, ruff clean
+
 ### 3–9. All Implementations (Levels 2–9) — 2026-03-14
 Implemented in parallel via 5 agent teams (Gary, Brenda, Keith, Denise, Gerald):
 - **Gary — Audio Processing (#3):** FileAudioSource, normalizer (soxr), SileroVAD, AudioPipeline — 33 tests

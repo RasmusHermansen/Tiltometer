@@ -69,7 +69,8 @@ class ConnectionManager:
         for ws in self._connections:
             try:
                 await ws.send_text(text)
-            except Exception:
+            except (ConnectionError, OSError, RuntimeError) as exc:
+                logger.warning("WebSocket send failed: %s", exc)
                 disconnected.append(ws)
         for ws in disconnected:
             self._connections.discard(ws)

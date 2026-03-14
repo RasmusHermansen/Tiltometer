@@ -55,7 +55,13 @@ class PostgresRepository:
         self._ready = False
 
     async def initialize(self) -> None:
-        """Create connection pool and ensure tables exist."""
+        """Create connection pool and ensure tables exist.
+
+        If a pool already exists, it is closed first to prevent orphaned
+        connections.
+        """
+        if self._pool is not None:
+            await self._pool.close()
         self._pool = await asyncpg.create_pool(self._database_url)
         async with self._pool.acquire() as conn:
             await conn.execute(CREATE_TABLES_SQL)

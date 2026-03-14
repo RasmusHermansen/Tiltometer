@@ -63,16 +63,19 @@ class AudioPipeline:
         """
         streams = await self._source.get_streams()
         for stream in streams:
+            stream_meta: AudioChunkMeta | None = None
             async for chunk, meta in stream:
                 if not self._running:
                     return
+                stream_meta = meta
                 normalized = self._normalizer(chunk)
                 segments = self._vad.feed(normalized.data, normalized.sample_rate)
                 for segment in segments:
                     yield segment, meta
             # Flush remaining speech at end of stream
-            for segment in self._vad.flush():
-                yield segment, meta
+            if stream_meta is not None:
+                for segment in self._vad.flush():
+                    yield segment, stream_meta
             # Reset VAD state between streams
             self._vad.reset()
 

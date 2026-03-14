@@ -8,12 +8,16 @@
         ws: null
     };
 
+    var reconnectDelay = 1000;
+    var MAX_RECONNECT_DELAY = 30000;
+
     function connect() {
         var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
         var ws = new WebSocket(protocol + '//' + location.host + '/ws');
         state.ws = ws;
 
         ws.onopen = function() {
+            reconnectDelay = 1000;
             document.getElementById('status').textContent = 'Connected';
             document.getElementById('status').className = 'status connected';
         };
@@ -21,7 +25,8 @@
         ws.onclose = function() {
             document.getElementById('status').textContent = 'Disconnected';
             document.getElementById('status').className = 'status disconnected';
-            setTimeout(connect, 3000);
+            setTimeout(connect, reconnectDelay);
+            reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
         };
 
         ws.onmessage = function(event) {
@@ -52,12 +57,21 @@
             if (!state.speakers.hasOwnProperty(id)) continue;
             var data = state.speakers[id];
             var valenceClass = data.valence > 0.1 ? 'positive' : data.valence < -0.1 ? 'negative' : 'neutral';
-            el.innerHTML +=
-                '<div class="speaker">' +
-                    '<span class="name">' + id + '</span>' +
-                    '<span class="emotion">' + (data.primary_emotion || 'neutral') + '</span>' +
-                    '<span class="valence ' + valenceClass + '">' + data.valence.toFixed(2) + '</span>' +
-                '</div>';
+            var row = document.createElement('div');
+            row.className = 'speaker';
+            var nameSpan = document.createElement('span');
+            nameSpan.className = 'name';
+            nameSpan.textContent = id;
+            var emotionSpan = document.createElement('span');
+            emotionSpan.className = 'emotion';
+            emotionSpan.textContent = data.primary_emotion || 'neutral';
+            var valenceSpan = document.createElement('span');
+            valenceSpan.className = 'valence ' + valenceClass;
+            valenceSpan.textContent = data.valence.toFixed(2);
+            row.appendChild(nameSpan);
+            row.appendChild(emotionSpan);
+            row.appendChild(valenceSpan);
+            el.appendChild(row);
         }
     }
 
@@ -70,11 +84,16 @@
             var id = sorted[i][0];
             var data = sorted[i][1];
             var arrow = data.polarity >= 0 ? '\u2191' : '\u2193';
-            el.innerHTML +=
-                '<div class="leader">' +
-                    '<span>' + id + ' ' + arrow + '</span>' +
-                    '<span class="score">' + data.dominance_score.toFixed(3) + '</span>' +
-                '</div>';
+            var row = document.createElement('div');
+            row.className = 'leader';
+            var labelSpan = document.createElement('span');
+            labelSpan.textContent = id + ' ' + arrow;
+            var scoreSpan = document.createElement('span');
+            scoreSpan.className = 'score';
+            scoreSpan.textContent = data.dominance_score.toFixed(3);
+            row.appendChild(labelSpan);
+            row.appendChild(scoreSpan);
+            el.appendChild(row);
         }
     }
 

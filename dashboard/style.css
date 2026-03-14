@@ -1,0 +1,87 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: #0f1117;
+    color: #e1e4e8;
+    min-height: 100vh;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 2rem;
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+}
+
+header h1 { font-size: 1.4rem; color: #58a6ff; }
+
+.status {
+    padding: 0.3rem 0.8rem;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.status.connected { background: #1b4332; color: #40c057; }
+.status.disconnected { background: #3d1f1f; color: #f03e3e; }
+
+main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    padding: 1rem 2rem;
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.panel {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 1.2rem;
+}
+
+.panel h2 {
+    font-size: 1rem;
+    color: #8b949e;
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+#speaker-list .speaker {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid #21262d;
+}
+
+.speaker .name { font-weight: 600; }
+.speaker .emotion { color: #8b949e; font-size: 0.9rem; }
+.speaker .valence {
+    font-size: 0.85rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+}
+.valence.positive { background: #1b4332; color: #40c057; }
+.valence.negative { background: #3d1f1f; color: #f03e3e; }
+.valence.neutral { background: #2d333b; color: #8b949e; }
+
+#leaderboard .leader {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #21262d;
+}
+
+.leader .score { color: #58a6ff; font-weight: 600; }
+
+canvas { width: 100% !important; max-height: 300px; }
+
+@media (max-width: 768px) {
+    main { grid-template-columns: 1fr; }
+}

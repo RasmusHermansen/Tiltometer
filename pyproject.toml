@@ -65,6 +65,25 @@ warn_unused_configs = true
 disallow_untyped_defs = true
 mypy_path = "src"
 
+[[tool.mypy.overrides]]
+module = [
+    "soxr",
+    "soxr.*",
+    "silero_vad",
+    "silero_vad.*",
+    "sounddevice",
+    "sounddevice.*",
+    "faster_whisper",
+    "faster_whisper.*",
+    "asyncpg",
+    "asyncpg.*",
+    "discord",
+    "discord.*",
+    "janus",
+    "janus.*",
+]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

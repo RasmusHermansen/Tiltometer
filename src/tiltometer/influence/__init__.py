@@ -5,9 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from tiltometer.influence.state import (  # type: ignore[import-untyped]
-        SpeakerInfluenceState,
-    )
+    from tiltometer.influence.state import SpeakerInfluenceState
 
 
 @runtime_checkable
@@ -42,6 +40,11 @@ class InfluenceDimension(Protocol):
         ...
 
 
+from tiltometer.influence.engine import InfluenceEngine  # noqa: E402
+from tiltometer.influence.state import SpeakerInfluenceState  # noqa: E402
+
 __all__ = [
     "InfluenceDimension",
+    "InfluenceEngine",
+    "SpeakerInfluenceState",
 ]

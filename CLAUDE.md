@@ -52,9 +52,9 @@ Source code lives in `src/tiltometer/`. Key modules:
 
 ## Current state
 
-- **Phase:** Protocols Complete
-- **Last conversation:** 2026-03-14 — implemented all protocol interfaces (Level 1): 5 protocol files, 6 init files, 5 test files, integration notes
-- **Next priority:** Audio Processing (backlog item 3) — sources/file.py, processing/normalizer.py, processing/vad.py, processing/pipeline.py
+- **Phase:** All Modules Complete
+- **Last conversation:** 2026-03-14 — implemented all modules (Levels 2–9) in parallel via 5 agent teams. 188 tests, mypy strict, ruff clean.
+- **Next priority:** Integration & Polish (backlog item 10) — `__main__.py` full wiring, integration tests, load tests
 - **Tooling:** uv for environment management, ruff for formatting/linting (see Conventions)
 
 ## Conversation startup protocol

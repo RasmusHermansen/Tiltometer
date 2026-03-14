@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiltometer -- Live Sentiment Dashboard</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+    <header>
+        <h1>Tiltometer</h1>
+        <div id="status" class="status disconnected">Disconnected</div>
+    </header>
+
+    <main>
+        <section id="speakers" class="panel">
+            <h2>Speakers</h2>
+            <div id="speaker-list"></div>
+        </section>
+
+        <section id="emotions" class="panel">
+            <h2>Emotion Radar</h2>
+            <canvas id="radar-chart"></canvas>
+        </section>
+
+        <section id="timeline-section" class="panel">
+            <h2>Valence Timeline</h2>
+            <canvas id="timeline-chart"></canvas>
+        </section>
+
+        <section id="influence" class="panel">
+            <h2>Influence Leaderboard</h2>
+            <div id="leaderboard"></div>
+        </section>
+    </main>
+
+    <script src="/app.js"></script>
+    <script src="/charts.js"></script>
+</body>
+</html>

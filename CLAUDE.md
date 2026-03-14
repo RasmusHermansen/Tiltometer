@@ -52,10 +52,10 @@ Source code lives in `src/tiltometer/`. Key modules:
 
 ## Current state
 
-- **Phase:** Foundation Complete
-- **Last conversation:** 2026-03-14 — implemented foundation (config.py, events.py, pyproject.toml, tests, Claude hooks)
-- **Next priority:** All Protocol Files (backlog item 2) — sources/base.py, transcription/protocol.py, analysis/protocol.py, persistence/protocol.py, influence protocols
-- **Tooling:** uv for environment management, ruff auto-runs via Claude PostToolUse hook
+- **Phase:** Protocols Complete
+- **Last conversation:** 2026-03-14 — implemented all protocol interfaces (Level 1): 5 protocol files, 6 init files, 5 test files, integration notes
+- **Next priority:** Audio Processing (backlog item 3) — sources/file.py, processing/normalizer.py, processing/vad.py, processing/pipeline.py
+- **Tooling:** uv for environment management, ruff for formatting/linting (see Conventions)
 
 ## Conversation startup protocol
 
@@ -109,6 +109,7 @@ Run before any merge to main:
 - Docstrings: Google style, on all public classes and functions
 - Line length: 88 (black/ruff default)
 - Commit messages: Conventional Commits (`feat(scope): description`)
+- **Ruff:** When you are finished with implementation, run `uv run ruff format` and `uv run ruff check --fix` on all Python files you edited. Do NOT run ruff after every single edit — only once at the end.
 
 ## Active decisions
 

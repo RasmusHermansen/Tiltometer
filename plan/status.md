@@ -1,6 +1,6 @@
 # Implementation Status
 
-## Phase: Foundation Complete
+## Phase: Protocols Complete
 
 Last updated: 2026-03-14
 
@@ -21,15 +21,18 @@ Last updated: 2026-03-14
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `src/tiltometer/sources/__init__.py` | not started | N/A | |
-| `src/tiltometer/sources/base.py` | not started | not started | AudioSource, AudioStream, AudioChunk, AudioChunkMeta |
-| `src/tiltometer/transcription/__init__.py` | not started | N/A | |
-| `src/tiltometer/transcription/protocol.py` | not started | not started | TranscriptionEngine, TranscriptionResult, WordTiming |
-| `src/tiltometer/analysis/__init__.py` | not started | N/A | |
-| `src/tiltometer/analysis/protocol.py` | not started | not started | SentimentAnalyzer, SentimentResult, EmotionScore |
-| `src/tiltometer/persistence/__init__.py` | not started | N/A | |
-| `src/tiltometer/persistence/protocol.py` | not started | not started | SessionRepository |
-| `src/tiltometer/influence/__init__.py` | not started | N/A | |
+| `src/tiltometer/sources/__init__.py` | done | N/A | Re-exports AudioChunk, AudioChunkMeta, AudioSource, AudioStream |
+| `src/tiltometer/sources/base.py` | done | done | AudioSource, AudioStream, AudioChunk, AudioChunkMeta |
+| `src/tiltometer/transcription/__init__.py` | done | N/A | Re-exports TranscriptionEngine, TranscriptionResult, WordTiming |
+| `src/tiltometer/transcription/protocol.py` | done | done | TranscriptionEngine, TranscriptionResult, WordTiming |
+| `src/tiltometer/analysis/__init__.py` | done | N/A | Re-exports EmotionScore, SentimentAnalyzer, SentimentResult |
+| `src/tiltometer/analysis/protocol.py` | done | done | SentimentAnalyzer, SentimentResult, EmotionScore |
+| `src/tiltometer/persistence/__init__.py` | done | N/A | Re-exports SessionRepository |
+| `src/tiltometer/persistence/protocol.py` | done | done | SessionRepository |
+| `src/tiltometer/influence/__init__.py` | done | done | InfluenceDimension protocol |
+| `src/tiltometer/processing/__init__.py` | done | N/A | Empty — implementations arrive Level 3-4 |
+| `src/tiltometer/api/__init__.py` | done | N/A | Empty — implementations arrive Level 8 |
+| `plan/integration-notes.md` | done | N/A | Event bus contracts + data flow |
 
 ## Audio Sources (Level 2)
 
@@ -42,7 +45,7 @@ Last updated: 2026-03-14
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `src/tiltometer/processing/__init__.py` | not started | N/A | |
+| `src/tiltometer/processing/__init__.py` | done | N/A | Empty — created in Level 1 |
 | `src/tiltometer/processing/normalizer.py` | not started | not started | 48kHz stereo -> 16kHz mono float32 |
 | `src/tiltometer/processing/vad.py` | not started | not started | Silero VAD wrapper |
 | `src/tiltometer/processing/pipeline.py` | not started | not started | Source -> normalize -> VAD -> queue |
@@ -72,7 +75,7 @@ Last updated: 2026-03-14
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `src/tiltometer/api/__init__.py` | not started | N/A | |
+| `src/tiltometer/api/__init__.py` | done | N/A | Empty — created in Level 1 |
 | `src/tiltometer/api/schemas.py` | not started | not started | Pydantic response models |
 | `src/tiltometer/api/websocket.py` | not started | not started | WS endpoint + ConnectionManager |
 | `src/tiltometer/api/routes.py` | not started | not started | REST endpoints |

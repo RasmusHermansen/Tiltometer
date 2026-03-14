@@ -4,12 +4,6 @@ Last updated: 2026-03-14
 
 ## Next Up
 
-### 2. All Protocol Files (Level 1)
-- **Files:** `sources/base.py`, `transcription/protocol.py`, `analysis/protocol.py`, `persistence/protocol.py`, `influence/__init__.py` (InfluenceDimension protocol), all `__init__.py` files
-- **Dependency:** Foundation (1)
-- **Scope:** 1 conversation
-- **Notes:** Define every interface before any implementation. Create `plan/integration-notes.md` with event contracts. Run Architecture Validation Agent (Pattern B) on all protocols.
-
 ### 3. Audio Processing (Levels 2-4)
 - **Files:** `sources/file.py`, `processing/normalizer.py`, `processing/vad.py`, `processing/pipeline.py` + tests
 - **Dependency:** Protocols (2)
@@ -59,6 +53,17 @@ Last updated: 2026-03-14
 - **Notes:** End-to-end test with FileAudioSource. Load test with 5 concurrent speakers. Final CLAUDE.md update.
 
 ## Completed
+
+### 2. All Protocol Files (Level 1) — 2026-03-14
+- `sources/base.py` (AudioChunk, AudioChunkMeta, AudioStream, AudioSource)
+- `transcription/protocol.py` (WordTiming, TranscriptionResult, TranscriptionEngine)
+- `analysis/protocol.py` (EmotionScore, SentimentResult, SentimentAnalyzer)
+- `persistence/protocol.py` (SessionRepository)
+- `influence/__init__.py` (InfluenceDimension)
+- All `__init__.py` re-export files + empty inits for processing/api
+- `plan/integration-notes.md` (event bus contracts, data flow, pub/sub mapping)
+- 26 tests (dataclass creation/frozen, protocol conformance/non-conformance), all passing
+- Quality gates: mypy strict, ruff, pytest all green
 
 ### 1. Foundation Setup (Level 0) — 2026-03-14
 - `.gitignore`, `pyproject.toml` (uv + hatchling), `config.example.yaml`

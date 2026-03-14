@@ -1,8 +1,8 @@
 # Implementation Status
 
-## Phase: Dashboard Pipeline Control Panel Complete
+## Phase: Pipeline Health Monitoring + Session/Pipeline Unification
 
-Last updated: 2026-03-14
+Last updated: 2026-03-15
 
 ## Foundation
 
@@ -15,7 +15,7 @@ Last updated: 2026-03-14
 | `src/tiltometer/__main__.py` | done | N/A | Refactored: server-only start, PipelineManager, --autostart flag |
 | `src/tiltometer/config.py` | done | done | YAML source + env override + defaults + autostart field |
 | `src/tiltometer/events.py` | done | done | Async pub/sub + concurrent variant + PIPELINE_STATE_CHANGED event |
-| `src/tiltometer/pipeline_manager.py` | done | done | Pipeline lifecycle state machine (IDLE→STARTING→RUNNING→STOPPING) |
+| `src/tiltometer/pipeline_manager.py` | done | done | Pipeline lifecycle state machine + task done-callback + error/completion handlers |
 | `tests/conftest.py` | done | N/A | event_bus + settings fixtures |
 
 ## Protocols (Level 1)
@@ -78,7 +78,7 @@ Last updated: 2026-03-14
 |---|---|---|---|
 | `src/tiltometer/api/schemas.py` | done | done | 19 Pydantic models (+ DeviceInfo, ModelsInfo, PipelineState/Config/Update) |
 | `src/tiltometer/api/websocket.py` | done | done | ConnectionManager + EventBus broadcasting + pipeline_state event |
-| `src/tiltometer/api/routes.py` | done | done | REST: health, session, speakers, timeline, sessions, aggregations, start/stop |
+| `src/tiltometer/api/routes.py` | done | done | REST: health, session, speakers, timeline, sessions, aggregations, start/stop + pipeline delegation |
 | `src/tiltometer/api/control.py` | done | done | Pipeline control: devices, models, state, config, start/stop |
 | `src/tiltometer/api/app.py` | done | done | FastAPI factory + pipeline_manager param + control router |
 

@@ -1,6 +1,6 @@
 # Backlog (ordered by priority)
 
-Last updated: 2026-03-14
+Last updated: 2026-03-15
 
 ## Next Up
 
@@ -9,6 +9,17 @@ Last updated: 2026-03-14
 - Session export/import
 
 ## Completed
+
+### Pipeline Health Monitoring + Session/Pipeline Unification — 2026-03-15
+- `_run_pipeline` re-raises exceptions instead of swallowing them
+- Pipeline task done-callback (`_on_pipeline_task_done`) detects failure/completion
+- `_handle_pipeline_failure` transitions to ERROR state, cleans up components
+- `_handle_pipeline_completed` transitions to IDLE via orderly shutdown (e.g. file source exhausted)
+- Race protection: handlers guard with `async with self._lock` + state checks
+- Session stop (`/api/session/stop`) delegates to `pipeline_manager.stop()` when pipeline running
+- Session start (`/api/session/start`) delegates to `pipeline_manager.start()` when pipeline idle
+- `create_router` and `create_app` pass `pipeline_manager` through to route handlers
+- 17 new tests (12 pipeline_manager, 4 routes, 1 ruff fix), 355 total passing, mypy strict, ruff clean
 
 ### Dashboard Pipeline Control Panel — 2026-03-14
 - `PipelineManager` state machine (IDLE→STARTING→RUNNING→STOPPING→ERROR) with asyncio.Lock

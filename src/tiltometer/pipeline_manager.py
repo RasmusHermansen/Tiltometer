@@ -75,6 +75,7 @@ class PipelineManager:
         self._influence: InfluenceEngine | None = None
         self._repo: SessionRepository | None = None
         self._pipeline_task: asyncio.Task[None] | None = None
+        self._handler_task: asyncio.Task[None] | None = None
 
         # CLI overrides
         self._file_path: str | None = None
@@ -268,6 +269,7 @@ class PipelineManager:
                 # 7. Start pipeline task
                 await worker.start()
                 pipeline_task = asyncio.create_task(_run_pipeline(pipeline, worker))
+                pipeline_task.add_done_callback(self._on_pipeline_task_done)
 
                 # Store references
                 self._pipeline = pipeline
@@ -399,6 +401,81 @@ class PipelineManager:
         self._repo = None
         self._pipeline_task = None
 
+    def _on_pipeline_task_done(self, task: asyncio.Task[None]) -> None:
+        """Synchronous done-callback for the pipeline task.
+
+        Dispatches to async handlers via ensure_future. Runs in the
+        event loop thread so ensure_future is safe.
+
+        Args:
+            task: The completed pipeline task.
+        """
+        if task.cancelled():
+            return
+
+        exc = task.exception()
+        if exc is not None:
+            self._handler_task = asyncio.ensure_future(
+                self._handle_pipeline_failure(f"{type(exc).__name__}: {exc}")
+            )
+        else:
+            self._handler_task = asyncio.ensure_future(
+                self._handle_pipeline_completed()
+            )
+
+    async def _handle_pipeline_failure(self, error_msg: str) -> None:
+        """Handle unexpected pipeline task failure.
+
+        Transitions to ERROR state and cleans up components.
+
+        Args:
+            error_msg: Description of the error.
+        """
+        async with self._lock:
+            if self._state in (
+                PipelineState.STOPPING,
+                PipelineState.IDLE,
+                PipelineState.ERROR,
+            ):
+                return
+            logger.error("Pipeline task failed: %s", error_msg)
+            await self._set_state(
+                PipelineState.ERROR, error=error_msg, detail="Pipeline crashed"
+            )
+            # Task already exited; null it to prevent _shutdown_components
+            # from trying to cancel/await it again.
+            self._pipeline_task = None
+            await self._cleanup_components()
+
+    async def _handle_pipeline_completed(self) -> None:
+        """Handle normal pipeline task completion (e.g. file source exhausted).
+
+        Transitions to IDLE via shutdown.
+        """
+        async with self._lock:
+            if self._state in (
+                PipelineState.STOPPING,
+                PipelineState.IDLE,
+                PipelineState.ERROR,
+            ):
+                return
+            logger.info("Pipeline task completed normally")
+            await self._set_state(
+                PipelineState.STOPPING, detail="Pipeline finished, shutting down..."
+            )
+            # Task already exited; null it before shutdown.
+            self._pipeline_task = None
+            try:
+                await self._shutdown_components()
+                await self._set_state(PipelineState.IDLE, detail="Pipeline finished")
+            except Exception as exc:
+                logger.exception("Cleanup after pipeline completion failed")
+                await self._set_state(
+                    PipelineState.ERROR,
+                    error=str(exc),
+                    detail="Cleanup failed",
+                )
+
     def update_settings(self, updates: dict[str, Any]) -> None:
         """Update settings while pipeline is idle.
 
@@ -504,8 +581,9 @@ async def _run_pipeline(pipeline: AudioPipeline, worker: TranscriptionWorker) ->
         async for segment, meta in pipeline.run():
             await worker.submit(segment, meta)
     except asyncio.CancelledError:
-        pass
+        raise
     except Exception:
         logger.exception("Pipeline error")
+        raise
     finally:
         await pipeline.stop()

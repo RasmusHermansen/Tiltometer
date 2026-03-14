@@ -52,8 +52,8 @@ Source code lives in `src/tiltometer/`. Key modules:
 
 ## Current state
 
-- **Phase:** Dashboard Pipeline Control Panel Complete
-- **Last conversation:** 2026-03-14 — PipelineManager state machine, control API (devices/models/start/stop), dashboard control panel UI, --autostart flag, decoupled server from pipeline lifecycle. 338 tests, mypy strict, ruff clean.
+- **Phase:** Pipeline Health Monitoring + Session/Pipeline Unification Complete
+- **Last conversation:** 2026-03-15 — Pipeline task done-callback, error/completion handlers, session start/stop delegation to pipeline_manager, _run_pipeline exception re-raise. 355 tests, mypy strict, ruff clean.
 - **Next priority:** Discord live testing, multi-session support, session export/import.
 - **Tooling:** uv for environment management, ruff for formatting/linting (see Conventions)
 

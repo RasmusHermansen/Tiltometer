@@ -39,6 +39,7 @@ from tiltometer.persistence.aggregations import (
 if TYPE_CHECKING:
     from tiltometer.influence.engine import InfluenceEngine
     from tiltometer.persistence.protocol import SessionRepository
+    from tiltometer.pipeline_manager import PipelineManager
 
 MAX_TIMELINE_POINTS = 500
 
@@ -186,6 +187,7 @@ def create_router(
     repo: SessionRepository | None = None,
     influence_engine: InfluenceEngine | None = None,
     audio_source_name: str = "unknown",
+    pipeline_manager: PipelineManager | None = None,
 ) -> APIRouter:
     """Create the API router with all REST endpoints.
 
@@ -195,6 +197,7 @@ def create_router(
         repo: Optional session repository for historical queries.
         influence_engine: Optional influence engine to reset on new session.
         audio_source_name: Name of the audio source for session metadata.
+        pipeline_manager: Optional pipeline manager for lifecycle control.
 
     Returns:
         Configured APIRouter with all endpoints.
@@ -339,10 +342,30 @@ def create_router(
 
     @router.post("/session/start", response_model=SessionControlResponse)
     async def start_session() -> SessionControlResponse:
-        """Start a new session, resetting all state."""
+        """Start a new session, resetting all state.
+
+        If a pipeline_manager is available and idle, delegates to it
+        (which creates the session and starts the pipeline). Otherwise
+        creates a session-only start for multi-session within a running
+        pipeline.
+        """
         if state.is_active:
             raise HTTPException(status_code=409, detail="Session already active")
 
+        # Delegate to pipeline manager when available and idle
+        if pipeline_manager is not None:
+            from tiltometer.pipeline_manager import PipelineState
+
+            if pipeline_manager.state in (PipelineState.IDLE, PipelineState.ERROR):
+                await pipeline_manager.start()
+                # manager.start() publishes SESSION_STARTED and creates the session
+                return SessionControlResponse(
+                    session_id=state.session_id or "",
+                    action="started",
+                    timestamp=state.started_at or time.time(),
+                )
+
+        # Fallback: session-only start (pipeline already running or no manager)
         new_id = uuid4().hex
         now = time.time()
 
@@ -371,13 +394,30 @@ def create_router(
 
     @router.post("/session/stop", response_model=SessionControlResponse)
     async def stop_session() -> SessionControlResponse:
-        """Stop the current session."""
+        """Stop the current session.
+
+        If a pipeline_manager is available and running, delegates to it
+        (which stops the pipeline and publishes SESSION_STOPPED). Otherwise
+        does a session-only stop.
+        """
         if not state.is_active:
             raise HTTPException(status_code=409, detail="No active session")
 
         session_id = state.session_id or ""
         now = time.time()
 
+        # Delegate to pipeline manager when available and running
+        if pipeline_manager is not None:
+            from tiltometer.pipeline_manager import PipelineState
+
+            if pipeline_manager.state == PipelineState.RUNNING:
+                await pipeline_manager.stop()
+                # manager.stop() -> _shutdown_components publishes SESSION_STOPPED
+                return SessionControlResponse(
+                    session_id=session_id, action="stopped", timestamp=now
+                )
+
+        # Fallback: session-only stop (no pipeline manager or pipeline not running)
         # Persist session end
         if repo is not None and repo.is_ready():
             await repo.end_session(session_id, now)

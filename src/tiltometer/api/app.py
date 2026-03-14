@@ -75,6 +75,7 @@ def create_app(
         repo,
         influence_engine=influence_engine,
         audio_source_name=settings.audio_source,
+        pipeline_manager=pipeline_manager,
     )
     app.include_router(router)
 

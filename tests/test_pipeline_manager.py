@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, MagicMock, patch
+import asyncio
+from typing import TYPE_CHECKING, Any
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
@@ -193,3 +194,179 @@ class TestFileOverride:
         manager.set_file_override("/tmp/test.wav", speaker_id="bob")
         assert manager._file_path == "/tmp/test.wav"
         assert manager._speaker_id == "bob"
+
+
+class TestPipelineTaskDoneCallback:
+    """Tests for pipeline task done-callback and health monitoring."""
+
+    def test_done_callback_skips_cancelled_task(self, manager: PipelineManager) -> None:
+        """Cancelled tasks are silently ignored by the callback."""
+        task = Mock(spec=asyncio.Task)
+        task.cancelled.return_value = True
+        # Should not raise or schedule anything
+        manager._on_pipeline_task_done(task)
+        task.exception.assert_not_called()
+
+    async def test_handle_pipeline_failure_transitions_to_error(
+        self,
+        manager: PipelineManager,
+        event_bus: EventBus,
+    ) -> None:
+        """Pipeline failure transitions state to ERROR."""
+        manager._state = PipelineState.RUNNING
+        await manager._handle_pipeline_failure("RuntimeError: boom")
+        assert manager.state == PipelineState.ERROR
+        assert manager.error == "RuntimeError: boom"
+        assert manager.detail == "Pipeline crashed"
+
+    async def test_handle_pipeline_failure_skips_if_stopping(
+        self, manager: PipelineManager
+    ) -> None:
+        """Failure handler is a no-op if already STOPPING (race with stop())."""
+        manager._state = PipelineState.STOPPING
+        await manager._handle_pipeline_failure("RuntimeError: boom")
+        # State should remain STOPPING, not change to ERROR
+        assert manager.state == PipelineState.STOPPING
+
+    async def test_handle_pipeline_failure_skips_if_idle(
+        self, manager: PipelineManager
+    ) -> None:
+        """Failure handler is a no-op if already IDLE."""
+        manager._state = PipelineState.IDLE
+        await manager._handle_pipeline_failure("RuntimeError: boom")
+        assert manager.state == PipelineState.IDLE
+
+    async def test_handle_pipeline_failure_skips_if_error(
+        self, manager: PipelineManager
+    ) -> None:
+        """Failure handler is a no-op if already in ERROR state."""
+        manager._state = PipelineState.ERROR
+        manager._error = "previous error"
+        await manager._handle_pipeline_failure("new error")
+        assert manager.error == "previous error"
+
+    async def test_handle_pipeline_completed_transitions_to_idle(
+        self,
+        manager: PipelineManager,
+        event_bus: EventBus,
+    ) -> None:
+        """Normal completion transitions RUNNING -> STOPPING -> IDLE."""
+        manager._state = PipelineState.RUNNING
+        await manager._handle_pipeline_completed()
+        assert manager.state == PipelineState.IDLE
+        assert manager.detail == "Pipeline finished"
+
+    async def test_handle_pipeline_completed_skips_if_stopping(
+        self, manager: PipelineManager
+    ) -> None:
+        """Completion handler is a no-op if already STOPPING."""
+        manager._state = PipelineState.STOPPING
+        await manager._handle_pipeline_completed()
+        assert manager.state == PipelineState.STOPPING
+
+    async def test_handle_pipeline_failure_publishes_error_event(
+        self,
+        manager: PipelineManager,
+        event_bus: EventBus,
+    ) -> None:
+        """Pipeline failure publishes PIPELINE_STATE_CHANGED with error."""
+        received: list[dict[str, object]] = []
+
+        async def on_event(data: dict[str, object]) -> None:
+            received.append(data)
+
+        from tiltometer.events import PIPELINE_STATE_CHANGED
+
+        event_bus.subscribe(PIPELINE_STATE_CHANGED, on_event)
+        manager._state = PipelineState.RUNNING
+        await manager._handle_pipeline_failure("RuntimeError: boom")
+        # Should have received at least one ERROR state event
+        error_events = [e for e in received if e["state"] == "error"]
+        assert len(error_events) == 1
+        assert error_events[0]["error"] == "RuntimeError: boom"
+
+    async def test_handle_pipeline_completed_publishes_idle_event(
+        self,
+        manager: PipelineManager,
+        event_bus: EventBus,
+    ) -> None:
+        """Normal completion publishes PIPELINE_STATE_CHANGED with idle."""
+        received: list[dict[str, object]] = []
+
+        async def on_event(data: dict[str, object]) -> None:
+            received.append(data)
+
+        from tiltometer.events import PIPELINE_STATE_CHANGED
+
+        event_bus.subscribe(PIPELINE_STATE_CHANGED, on_event)
+        manager._state = PipelineState.RUNNING
+        await manager._handle_pipeline_completed()
+        idle_events = [e for e in received if e["state"] == "idle"]
+        assert len(idle_events) == 1
+
+    def test_done_callback_dispatches_failure(self, manager: PipelineManager) -> None:
+        """Done callback schedules _handle_pipeline_failure on exception."""
+        task = Mock(spec=asyncio.Task)
+        task.cancelled.return_value = False
+        task.exception.return_value = RuntimeError("test error")
+
+        with patch("asyncio.ensure_future") as mock_ensure:
+            manager._on_pipeline_task_done(task)
+            mock_ensure.assert_called_once()
+
+    def test_done_callback_dispatches_completion(
+        self, manager: PipelineManager
+    ) -> None:
+        """Done callback schedules _handle_pipeline_completed on success."""
+        task = Mock(spec=asyncio.Task)
+        task.cancelled.return_value = False
+        task.exception.return_value = None
+
+        with patch("asyncio.ensure_future") as mock_ensure:
+            manager._on_pipeline_task_done(task)
+            mock_ensure.assert_called_once()
+
+
+class TestRunPipelineReRaise:
+    """Tests for _run_pipeline exception re-raise behavior."""
+
+    async def test_run_pipeline_propagates_exceptions(self) -> None:
+        """_run_pipeline re-raises non-CancelledError exceptions."""
+        from tiltometer.pipeline_manager import _run_pipeline
+
+        mock_pipeline = AsyncMock()
+        mock_pipeline.start = AsyncMock()
+        mock_pipeline.stop = AsyncMock()
+
+        async def exploding_run() -> Any:
+            raise RuntimeError("audio device lost")
+            yield
+
+        mock_pipeline.run = exploding_run
+        mock_worker = AsyncMock()
+
+        with pytest.raises(RuntimeError, match="audio device lost"):
+            await _run_pipeline(mock_pipeline, mock_worker)
+
+        # pipeline.stop should still be called via finally
+        mock_pipeline.stop.assert_awaited_once()
+
+    async def test_run_pipeline_propagates_cancelled_error(self) -> None:
+        """_run_pipeline re-raises CancelledError."""
+        from tiltometer.pipeline_manager import _run_pipeline
+
+        mock_pipeline = AsyncMock()
+        mock_pipeline.start = AsyncMock()
+        mock_pipeline.stop = AsyncMock()
+
+        async def cancelled_run() -> Any:
+            raise asyncio.CancelledError
+            yield
+
+        mock_pipeline.run = cancelled_run
+        mock_worker = AsyncMock()
+
+        with pytest.raises(asyncio.CancelledError):
+            await _run_pipeline(mock_pipeline, mock_worker)
+
+        mock_pipeline.stop.assert_awaited_once()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from unittest.mock import AsyncMock, PropertyMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -425,3 +426,130 @@ class TestSessionStopEndpoint:
             assert data["session_id"] == "stop-test"
             assert data["action"] == "stopped"
             assert "timestamp" in data
+
+
+class TestSessionStopDelegatesToPipeline:
+    """Tests for session stop delegating to pipeline_manager."""
+
+    def test_stop_delegates_to_pipeline_manager(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Session stop calls pipeline_manager.stop() when pipeline is running."""
+        from tiltometer.pipeline_manager import PipelineManager, PipelineState
+
+        mock_manager = AsyncMock(spec=PipelineManager)
+        type(mock_manager).state = PropertyMock(return_value=PipelineState.RUNNING)
+
+        state = SessionState()
+        app = create_app(
+            settings, event_bus, session_state=state, pipeline_manager=mock_manager
+        )
+
+        with TestClient(app) as c:
+            import asyncio
+
+            asyncio.get_event_loop().run_until_complete(
+                event_bus.publish(
+                    "session.started",
+                    {
+                        "session_id": "delegate-test",
+                        "timestamp": 1000.0,
+                        "audio_source": "file",
+                    },
+                )
+            )
+            response = c.post("/api/session/stop")
+            assert response.status_code == 200
+            mock_manager.stop.assert_awaited_once()
+
+    def test_stop_falls_back_when_pipeline_not_running(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Session stop uses fallback logic when pipeline is not running."""
+        from tiltometer.pipeline_manager import PipelineManager, PipelineState
+
+        mock_manager = AsyncMock(spec=PipelineManager)
+        type(mock_manager).state = PropertyMock(return_value=PipelineState.IDLE)
+
+        state = SessionState()
+        app = create_app(
+            settings, event_bus, session_state=state, pipeline_manager=mock_manager
+        )
+
+        with TestClient(app) as c:
+            import asyncio
+
+            asyncio.get_event_loop().run_until_complete(
+                event_bus.publish(
+                    "session.started",
+                    {
+                        "session_id": "fallback-test",
+                        "timestamp": 1000.0,
+                        "audio_source": "file",
+                    },
+                )
+            )
+            response = c.post("/api/session/stop")
+            assert response.status_code == 200
+            # Pipeline manager stop should NOT be called
+            mock_manager.stop.assert_not_awaited()
+
+
+class TestSessionStartDelegatesToPipeline:
+    """Tests for session start delegating to pipeline_manager."""
+
+    def test_start_delegates_to_pipeline_manager_when_idle(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Session start calls pipeline_manager.start() when pipeline idle."""
+        from tiltometer.pipeline_manager import PipelineManager, PipelineState
+
+        mock_manager = AsyncMock(spec=PipelineManager)
+        type(mock_manager).state = PropertyMock(return_value=PipelineState.IDLE)
+
+        state = SessionState()
+        app = create_app(
+            settings, event_bus, session_state=state, pipeline_manager=mock_manager
+        )
+
+        # Pre-populate session state as if manager.start() published the event
+        async def fake_start() -> None:
+            await event_bus.publish(
+                "session.started",
+                {
+                    "session_id": "pipeline-sess",
+                    "timestamp": 2000.0,
+                    "audio_source": "microphone",
+                },
+            )
+
+        mock_manager.start = AsyncMock(side_effect=fake_start)
+
+        with TestClient(app) as c:
+            response = c.post("/api/session/start")
+            assert response.status_code == 200
+            mock_manager.start.assert_awaited_once()
+            data = response.json()
+            assert data["session_id"] == "pipeline-sess"
+
+    def test_start_falls_back_when_pipeline_running(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Session start uses fallback when pipeline already running."""
+        from tiltometer.pipeline_manager import PipelineManager, PipelineState
+
+        mock_manager = AsyncMock(spec=PipelineManager)
+        type(mock_manager).state = PropertyMock(return_value=PipelineState.RUNNING)
+
+        state = SessionState()
+        app = create_app(
+            settings, event_bus, session_state=state, pipeline_manager=mock_manager
+        )
+
+        with TestClient(app) as c:
+            response = c.post("/api/session/start")
+            assert response.status_code == 200
+            # Pipeline manager start should NOT be called (it's already running)
+            mock_manager.start.assert_not_awaited()
+            data = response.json()
+            assert data["action"] == "started"

@@ -4,13 +4,15 @@ Last updated: 2026-03-14
 
 ## Next Up
 
-### 10. Integration & Polish (Level 10)
-- **Files:** `__main__.py` full wiring, integration tests, load tests
-- **Dependency:** All above
-- **Scope:** 1 conversation
-- **Notes:** End-to-end test with FileAudioSource. Load test with 5 concurrent speakers. Final CLAUDE.md update.
+(No pending items — all levels complete)
 
 ## Completed
+
+### 10. Integration & Polish (Level 10) — 2026-03-14
+- `__main__.py` fully wired: CLI args (--file, --speaker-id), source selection, pipeline→worker→sentiment→influence→persistence chain, uvicorn server, graceful shutdown
+- 5 end-to-end integration tests (real EventBus/Pipeline/VAD state machine/Worker/InfluenceEngine, mocked ML)
+- 3 load tests (5 concurrent speakers, timing assertion, zero-error assertion)
+- 197 total tests, mypy strict, ruff clean
 
 ### Post-Review Fixes (Levels 2–9) — 2026-03-14
 - Fixed unbound `meta` variable in `processing/pipeline.py` when stream yields zero chunks

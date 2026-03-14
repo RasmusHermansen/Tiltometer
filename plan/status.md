@@ -1,6 +1,6 @@
 # Implementation Status
 
-## Phase: All Modules Complete (Post-Review Fixes Applied)
+## Phase: Integration Complete
 
 Last updated: 2026-03-14
 
@@ -12,7 +12,7 @@ Last updated: 2026-03-14
 | `.gitignore` | done | N/A | |
 | `config.example.yaml` | done | N/A | |
 | `src/tiltometer/__init__.py` | done | N/A | |
-| `src/tiltometer/__main__.py` | done | N/A | Stub — wiring deferred to Level 10 |
+| `src/tiltometer/__main__.py` | done | N/A | Full pipeline wiring with CLI, graceful shutdown |
 | `src/tiltometer/config.py` | done | done | YAML source + env override + defaults |
 | `src/tiltometer/events.py` | done | done | Async pub/sub + concurrent variant |
 | `tests/conftest.py` | done | N/A | event_bus + settings fixtures |
@@ -99,6 +99,6 @@ Last updated: 2026-03-14
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `src/tiltometer/__main__.py` wiring | not started | not started | Full pipeline assembly |
-| Integration tests | not started | not started | FileAudioSource -> full pipeline |
-| Load tests | not started | not started | 5 concurrent speakers |
+| `src/tiltometer/__main__.py` wiring | done | N/A | Full pipeline assembly with CLI args |
+| Integration tests (`test_pipeline_e2e.py`) | done | done | 5 e2e tests, real components + mocked ML |
+| Load tests (`test_load.py`) | done | done | 3 load tests, 5 concurrent speakers |

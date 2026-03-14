@@ -52,9 +52,9 @@ Source code lives in `src/tiltometer/`. Key modules:
 
 ## Current state
 
-- **Phase:** All Modules Complete
-- **Last conversation:** 2026-03-14 — implemented all modules (Levels 2–9) in parallel via 5 agent teams. 188 tests, mypy strict, ruff clean.
-- **Next priority:** Integration & Polish (backlog item 10) — `__main__.py` full wiring, integration tests, load tests
+- **Phase:** Integration Complete
+- **Last conversation:** 2026-03-14 — Level 10 integration: `__main__.py` full pipeline wiring, 8 integration/load tests. 197 tests, mypy strict, ruff clean.
+- **Next priority:** All levels complete. Future work: Discord live testing, microphone source, multi-session support.
 - **Tooling:** uv for environment management, ruff for formatting/linting (see Conventions)
 
 ## Conversation startup protocol

@@ -140,3 +140,56 @@ class TestConnectionManager:
         assert msg["data"]["is_speech"] is True
 
         manager.unsubscribe()
+
+    async def test_session_started_broadcast(
+        self, manager: ConnectionManager, event_bus: EventBus
+    ) -> None:
+        """SESSION_STARTED events are broadcast to connected clients."""
+        manager.subscribe()
+        ws = _mock_websocket()
+        await manager.connect(ws)
+
+        await event_bus.publish(
+            "session.started",
+            {
+                "session_id": "new-sess",
+                "timestamp": 1000.0,
+                "audio_source": "file",
+            },
+        )
+
+        ws.send_text.assert_awaited_once()
+        import json
+
+        call_args = ws.send_text.call_args[0][0]
+        msg = json.loads(call_args)
+        assert msg["type"] == "session_started"
+        assert msg["data"]["session_id"] == "new-sess"
+
+        manager.unsubscribe()
+
+    async def test_session_stopped_broadcast(
+        self, manager: ConnectionManager, event_bus: EventBus
+    ) -> None:
+        """SESSION_STOPPED events are broadcast to connected clients."""
+        manager.subscribe()
+        ws = _mock_websocket()
+        await manager.connect(ws)
+
+        await event_bus.publish(
+            "session.stopped",
+            {
+                "session_id": "end-sess",
+                "timestamp": 2000.0,
+            },
+        )
+
+        ws.send_text.assert_awaited_once()
+        import json
+
+        call_args = ws.send_text.call_args[0][0]
+        msg = json.loads(call_args)
+        assert msg["type"] == "session_stopped"
+        assert msg["data"]["session_id"] == "end-sess"
+
+        manager.unsubscribe()

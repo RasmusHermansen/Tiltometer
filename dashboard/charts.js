@@ -2,13 +2,15 @@
 (function() {
     'use strict';
 
-    var EMOTIONS = ['joy', 'happiness', 'positivity', 'hope', 'negativity', 'fear', 'anger', 'sadness'];
-    var COLORS = ['#3fb950', '#58a6ff', '#a371f7', '#d29922', '#f85149', '#bc8cff', '#ff7b72', '#79c0ff'];
+    var EMOTIONS = ['confidence', 'excitement', 'encouragement', 'relief', 'anxiety', 'frustration', 'anger', 'confusion'];
+    var COLORS = ['#3fb950', '#58a6ff', '#a371f7', '#56d364', '#f85149', '#ff7b72', '#da3633', '#d29922'];
     var MAX_TIMELINE = 100;
 
     var radarChart = null;
     var timelineChart = null;
     var timelineData = {};
+    var cumulativeValence = {};
+    var startTime = null;
     var gradientCache = {};
 
     function initRadarChart() {
@@ -60,14 +62,20 @@
                 scales: {
                     x: {
                         type: 'linear',
-                        title: { display: true, text: 'Time', color: '#8899aa' },
-                        ticks: { color: '#8899aa' },
+                        title: { display: true, text: 'Time since start', color: '#8899aa' },
+                        ticks: {
+                            color: '#8899aa',
+                            callback: function(value) {
+                                var totalSec = Math.round(value);
+                                var min = Math.floor(totalSec / 60);
+                                var sec = totalSec % 60;
+                                return min + ':' + (sec < 10 ? '0' : '') + sec;
+                            }
+                        },
                         grid: { color: 'rgba(30, 42, 58, 0.5)' }
                     },
                     y: {
-                        min: -1,
-                        max: 1,
-                        title: { display: true, text: 'Valence', color: '#8899aa' },
+                        title: { display: true, text: 'Positivity Score', color: '#8899aa' },
                         ticks: { color: '#8899aa' },
                         grid: {
                             color: function(context) {
@@ -107,7 +115,7 @@
             var data = entry[1];
             var scores = EMOTIONS.map(function(e) {
                 var em = (data.emotions || []).find(function(x) { return x.emotion === e; });
-                return em ? em.score : 0;
+                return em ? Math.sqrt(em.score) : 0;
             });
             var color = COLORS[idx % COLORS.length];
 
@@ -121,8 +129,8 @@
                     borderColor: color,
                     backgroundColor: color + '22',
                     borderWidth: 2,
-                    pointRadius: 3,
-                    pointHoverRadius: 6
+                    pointRadius: 1,
+                    pointHoverRadius: 3
                 });
             }
         });
@@ -131,8 +139,11 @@
 
     window.addTimelinePoint = function(timestamp, speakerId, valence) {
         if (!timelineChart) return;
+        if (startTime === null) startTime = timestamp;
         if (!timelineData[speakerId]) timelineData[speakerId] = [];
-        timelineData[speakerId].push({ x: timestamp, y: valence });
+        if (!cumulativeValence[speakerId]) cumulativeValence[speakerId] = 0;
+        cumulativeValence[speakerId] += valence;
+        timelineData[speakerId].push({ x: timestamp - startTime, y: cumulativeValence[speakerId] });
         if (timelineData[speakerId].length > MAX_TIMELINE) timelineData[speakerId].shift();
 
         var ids = Object.keys(timelineData);
@@ -172,6 +183,21 @@
             }
         });
         timelineChart.update();
+    };
+
+    window.resetCharts = function() {
+        if (radarChart) {
+            radarChart.data.datasets = [];
+            radarChart.update();
+        }
+        if (timelineChart) {
+            timelineChart.data.datasets = [];
+            timelineChart.update();
+        }
+        timelineData = {};
+        cumulativeValence = {};
+        startTime = null;
+        gradientCache = {};
     };
 
     document.addEventListener('DOMContentLoaded', function() {

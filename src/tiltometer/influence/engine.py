@@ -36,6 +36,11 @@ class InfluenceEngine:
         self._speakers: dict[str, SpeakerInfluenceState] = {}
         self._group_valence_history: list[tuple[float, float]] = []
 
+    def reset(self) -> None:
+        """Clear all speaker state and group history for a new session."""
+        self._speakers.clear()
+        self._group_valence_history.clear()
+
     def subscribe(self) -> None:
         """Subscribe to sentiment events on the event bus."""
         self._event_bus.subscribe(SENTIMENT_ANALYZED, self._handle_sentiment)
@@ -92,17 +97,17 @@ class InfluenceEngine:
         polarity = 1.0 if mood_shift >= 0 else -1.0
 
         # Publish influence event
-        await self._event_bus.publish(
-            INFLUENCE_UPDATED,
-            {
-                "speaker_id": speaker_id,
-                "mood_shift_score": mood_shift,
-                "consistency_score": consistency,
-                "dominance_score": dominance,
-                "polarity": polarity,
-                "timestamp": timestamp,
-            },
-        )
+        payload: dict[str, Any] = {
+            "speaker_id": speaker_id,
+            "mood_shift_score": mood_shift,
+            "consistency_score": consistency,
+            "dominance_score": dominance,
+            "polarity": polarity,
+            "timestamp": timestamp,
+        }
+        if "session_id" in data:
+            payload["session_id"] = data["session_id"]
+        await self._event_bus.publish(INFLUENCE_UPDATED, payload)
 
     def _compute_group_valence(self, exclude: str | None) -> float | None:
         """Compute average valence EMA across all speakers.

@@ -9,9 +9,9 @@ from typing import Any, Protocol, runtime_checkable
 class SessionRepository(Protocol):
     """Protocol for session data persistence.
 
-    Implementations provide storage for sentiment and influence data.
-    Uses dict[str, Any] for payload types to decouple persistence
-    from analysis-layer data structures.
+    Implementations provide storage for sentiment, influence, and session
+    lifecycle data. Uses dict[str, Any] for payload types to decouple
+    persistence from analysis-layer data structures.
     """
 
     async def initialize(self) -> None:
@@ -23,6 +23,8 @@ class SessionRepository(Protocol):
         speaker_id: str,
         result: dict[str, Any],
         timestamp: float,
+        *,
+        session_id: str | None = None,
     ) -> None:
         """Store a sentiment analysis result.
 
@@ -30,6 +32,7 @@ class SessionRepository(Protocol):
             speaker_id: Unique identifier for the speaker.
             result: Sentiment data as a dictionary.
             timestamp: Unix timestamp of the analysis.
+            session_id: Optional session identifier.
         """
         ...
 
@@ -38,6 +41,8 @@ class SessionRepository(Protocol):
         speaker_id: str,
         influence_data: dict[str, Any],
         timestamp: float,
+        *,
+        session_id: str | None = None,
     ) -> None:
         """Store an influence score update.
 
@@ -45,6 +50,7 @@ class SessionRepository(Protocol):
             speaker_id: Unique identifier for the speaker.
             influence_data: Influence data as a dictionary.
             timestamp: Unix timestamp of the update.
+            session_id: Optional session identifier.
         """
         ...
 
@@ -77,6 +83,79 @@ class SessionRepository(Protocol):
 
         Returns:
             List of influence data dictionaries, newest first.
+        """
+        ...
+
+    async def create_session(
+        self,
+        session_id: str,
+        audio_source: str,
+        started_at: float,
+    ) -> None:
+        """Create a new session record.
+
+        Args:
+            session_id: Unique session identifier.
+            audio_source: Audio source type (e.g., 'discord', 'microphone').
+            started_at: Unix timestamp when the session started.
+        """
+        ...
+
+    async def end_session(self, session_id: str, ended_at: float) -> None:
+        """Mark a session as ended.
+
+        Args:
+            session_id: Session identifier to end.
+            ended_at: Unix timestamp when the session ended.
+        """
+        ...
+
+    async def get_session(self, session_id: str) -> dict[str, Any] | None:
+        """Retrieve a single session by ID.
+
+        Args:
+            session_id: Session identifier.
+
+        Returns:
+            Session data dictionary, or None if not found.
+        """
+        ...
+
+    async def list_sessions(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """List sessions ordered by most recent first.
+
+        Args:
+            limit: Maximum number of sessions to return.
+            offset: Number of sessions to skip.
+
+        Returns:
+            List of session data dictionaries.
+        """
+        ...
+
+    async def get_session_sentiment(self, session_id: str) -> list[dict[str, Any]]:
+        """Retrieve all sentiment events for a session.
+
+        Args:
+            session_id: Session identifier.
+
+        Returns:
+            List of sentiment event dictionaries.
+        """
+        ...
+
+    async def get_session_influence(self, session_id: str) -> list[dict[str, Any]]:
+        """Retrieve all influence snapshots for a session.
+
+        Args:
+            session_id: Session identifier.
+
+        Returns:
+            List of influence data dictionaries.
         """
         ...
 

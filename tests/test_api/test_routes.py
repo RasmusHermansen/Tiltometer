@@ -11,21 +11,23 @@ from tiltometer.api.app import create_app
 from tiltometer.api.routes import SessionState
 
 if TYPE_CHECKING:
+    from fastapi import FastAPI
+
     from tiltometer.config import TiltometerSettings
     from tiltometer.events import EventBus
 
 
 @pytest.fixture
-def test_app(event_bus: EventBus, settings: TiltometerSettings) -> FastAPI:  # noqa: F821
+def test_app(event_bus: EventBus, settings: TiltometerSettings) -> FastAPI:
     """Create a test FastAPI application."""
     return create_app(settings, event_bus)
 
 
 @pytest.fixture
-def client(test_app: FastAPI) -> TestClient:  # noqa: F821
+def client(test_app: FastAPI) -> TestClient:
     """Create a test client."""
     with TestClient(test_app) as c:
-        yield c
+        yield c  # type: ignore[misc]
 
 
 class TestHealthEndpoint:
@@ -73,6 +75,97 @@ class TestTimelineEndpoint:
         assert data == []
 
 
+class TestSessionsEndpoint:
+    """Tests for GET /api/sessions."""
+
+    def test_empty_sessions_list(self, client: TestClient) -> None:
+        """Sessions list is empty when no session is started."""
+        data = client.get("/api/sessions").json()
+        assert data == []
+
+    def test_sessions_includes_live_session(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Sessions list includes the current live session."""
+        app = create_app(settings, event_bus)
+        with TestClient(app) as c:
+            # Simulate session start via event
+            import asyncio
+
+            asyncio.get_event_loop().run_until_complete(
+                event_bus.publish(
+                    "session.started",
+                    {
+                        "session_id": "test-sess",
+                        "timestamp": 1000.0,
+                        "audio_source": "file",
+                    },
+                )
+            )
+            data = c.get("/api/sessions").json()
+            assert len(data) >= 1
+            assert data[0]["session_id"] == "test-sess"
+
+
+class TestSessionAggregationsEndpoint:
+    """Tests for GET /api/sessions/{session_id}/aggregations."""
+
+    def test_live_session_aggregation(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Aggregations work for the live session from in-memory data."""
+        app = create_app(settings, event_bus)
+        with TestClient(app) as c:
+            import asyncio
+
+            loop = asyncio.get_event_loop()
+            loop.run_until_complete(
+                event_bus.publish(
+                    "session.started",
+                    {
+                        "session_id": "test-agg",
+                        "timestamp": 1000.0,
+                        "audio_source": "file",
+                    },
+                )
+            )
+            loop.run_until_complete(
+                event_bus.publish(
+                    "sentiment.analyzed",
+                    {
+                        "speaker_id": "user1",
+                        "text": "great work today",
+                        "emotions": [{"emotion": "joy", "score": 0.9}],
+                        "valence": 0.8,
+                        "arousal": 0.6,
+                        "primary_emotion": "joy",
+                        "confidence": 0.95,
+                        "timestamp": 1001.0,
+                    },
+                )
+            )
+            data = c.get("/api/sessions/test-agg/aggregations").json()
+            assert data["session_id"] == "test-agg"
+            assert data["total_utterances"] == 1
+            assert len(data["word_frequency"]) > 0
+            assert len(data["emotion_distribution"]) > 0
+            assert len(data["speaker_stats"]) == 1
+
+    def test_nonexistent_session_404(self, client: TestClient) -> None:
+        """Aggregation for nonexistent session returns 404."""
+        response = client.get("/api/sessions/nonexistent/aggregations")
+        assert response.status_code == 404
+
+
+class TestSessionByIdEndpoint:
+    """Tests for GET /api/sessions/{session_id}."""
+
+    def test_nonexistent_session_404(self, client: TestClient) -> None:
+        """Nonexistent session returns 404."""
+        response = client.get("/api/sessions/nonexistent")
+        assert response.status_code == 404
+
+
 class TestSessionState:
     """Tests for SessionState event handling."""
 
@@ -95,6 +188,19 @@ class TestSessionState:
         assert state.speakers["user1"].valence == 0.8
         assert state.speakers["user1"].primary_emotion == "joy"
         assert len(state.timeline) == 1
+        assert len(state.utterances) == 1
+
+    async def test_influence_accumulated(self) -> None:
+        """Influence events are accumulated for aggregation."""
+        state = SessionState()
+        await state.on_influence(
+            {
+                "speaker_id": "user1",
+                "dominance_score": 0.5,
+                "timestamp": 1000.0,
+            }
+        )
+        assert len(state.influence_events) == 1
 
     async def test_session_started(self) -> None:
         """Session started event updates state."""
@@ -129,6 +235,47 @@ class TestSessionState:
         )
         assert state.is_active is False
 
+    async def test_session_state_reset(self) -> None:
+        """SessionState.reset() clears all fields."""
+        state = SessionState()
+        await state.on_session_started(
+            {
+                "session_id": "sess-1",
+                "timestamp": 1000.0,
+                "audio_source": "discord",
+            }
+        )
+        await state.on_sentiment(
+            {
+                "speaker_id": "user1",
+                "text": "hello",
+                "emotions": [{"emotion": "joy", "score": 0.9}],
+                "valence": 0.8,
+                "arousal": 0.6,
+                "primary_emotion": "joy",
+                "confidence": 0.95,
+                "timestamp": 1000.0,
+            }
+        )
+        await state.on_influence(
+            {
+                "speaker_id": "user1",
+                "dominance_score": 0.5,
+                "timestamp": 1000.0,
+            }
+        )
+
+        state.reset()
+
+        assert state.session_id is None
+        assert state.audio_source is None
+        assert state.started_at is None
+        assert state.is_active is False
+        assert len(state.speakers) == 0
+        assert len(state.timeline) == 0
+        assert len(state.utterances) == 0
+        assert len(state.influence_events) == 0
+
     async def test_sentiment_updates_via_event_bus(self, event_bus: EventBus) -> None:
         """Publishing sentiment event via event bus updates session state."""
         state = SessionState()
@@ -148,3 +295,133 @@ class TestSessionState:
             },
         )
         assert "user2" in state.speakers
+
+
+class TestSessionStartEndpoint:
+    """Tests for POST /api/session/start."""
+
+    def test_start_session_when_active_returns_409(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Starting a session when one is already active returns 409."""
+        app = create_app(settings, event_bus)
+        with TestClient(app) as c:
+            import asyncio
+
+            asyncio.get_event_loop().run_until_complete(
+                event_bus.publish(
+                    "session.started",
+                    {
+                        "session_id": "active-sess",
+                        "timestamp": 1000.0,
+                        "audio_source": "file",
+                    },
+                )
+            )
+            response = c.post("/api/session/start")
+            assert response.status_code == 409
+
+    def test_start_session_returns_session_data(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Starting a session when inactive returns 200 with session data."""
+        app = create_app(settings, event_bus)
+        with TestClient(app) as c:
+            response = c.post("/api/session/start")
+            assert response.status_code == 200
+            data = response.json()
+            assert "session_id" in data
+            assert data["action"] == "started"
+            assert "timestamp" in data
+
+    def test_start_resets_session_state(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Starting a session clears previous speakers/utterances/timeline."""
+        state = SessionState()
+        app = create_app(settings, event_bus, session_state=state)
+        with TestClient(app) as c:
+            import asyncio
+
+            loop = asyncio.get_event_loop()
+            # Start initial session
+            loop.run_until_complete(
+                event_bus.publish(
+                    "session.started",
+                    {
+                        "session_id": "old-sess",
+                        "timestamp": 1000.0,
+                        "audio_source": "file",
+                    },
+                )
+            )
+            # Add some data
+            loop.run_until_complete(
+                event_bus.publish(
+                    "sentiment.analyzed",
+                    {
+                        "speaker_id": "user1",
+                        "text": "test",
+                        "emotions": [{"emotion": "joy", "score": 0.9}],
+                        "valence": 0.8,
+                        "arousal": 0.6,
+                        "primary_emotion": "joy",
+                        "confidence": 0.95,
+                        "timestamp": 1001.0,
+                    },
+                )
+            )
+            assert len(state.speakers) > 0
+
+            # Stop, then start a new session
+            loop.run_until_complete(
+                event_bus.publish(
+                    "session.stopped",
+                    {"session_id": "old-sess", "timestamp": 1002.0},
+                )
+            )
+            response = c.post("/api/session/start")
+            assert response.status_code == 200
+
+            # State should be fresh
+            session_data = c.get("/api/session").json()
+            assert session_data["speakers"] == []
+            assert session_data["is_active"] is True
+
+
+class TestSessionStopEndpoint:
+    """Tests for POST /api/session/stop."""
+
+    def test_stop_session_when_inactive_returns_409(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Stopping a session when none is active returns 409."""
+        app = create_app(settings, event_bus)
+        with TestClient(app) as c:
+            response = c.post("/api/session/stop")
+            assert response.status_code == 409
+
+    def test_stop_session_returns_session_data(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Stopping an active session returns 200 with session data."""
+        app = create_app(settings, event_bus)
+        with TestClient(app) as c:
+            import asyncio
+
+            asyncio.get_event_loop().run_until_complete(
+                event_bus.publish(
+                    "session.started",
+                    {
+                        "session_id": "stop-test",
+                        "timestamp": 1000.0,
+                        "audio_source": "file",
+                    },
+                )
+            )
+            response = c.post("/api/session/stop")
+            assert response.status_code == 200
+            data = response.json()
+            assert data["session_id"] == "stop-test"
+            assert data["action"] == "stopped"
+            assert "timestamp" in data

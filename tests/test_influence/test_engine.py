@@ -213,6 +213,71 @@ class TestInfluenceEngineScoring:
         assert captured[1]["polarity"] == -1.0
 
 
+class TestInfluenceEngineReset:
+    """Tests for InfluenceEngine.reset()."""
+
+    async def test_reset_clears_speakers(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """reset() empties the speaker state dict."""
+        engine = InfluenceEngine(event_bus, settings)
+        engine.subscribe()
+
+        await event_bus.publish(
+            "sentiment.analyzed",
+            _make_sentiment_event(speaker_id="alice", valence=0.8, timestamp=1000.0),
+        )
+        assert len(engine._speakers) == 1
+
+        engine.reset()
+        assert len(engine._speakers) == 0
+
+    async def test_reset_clears_group_history(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """reset() empties the group valence history."""
+        engine = InfluenceEngine(event_bus, settings)
+        engine.subscribe()
+
+        await event_bus.publish(
+            "sentiment.analyzed",
+            _make_sentiment_event(speaker_id="alice", valence=0.8, timestamp=1000.0),
+        )
+        assert len(engine._group_valence_history) > 0
+
+        engine.reset()
+        assert len(engine._group_valence_history) == 0
+
+    async def test_engine_works_after_reset(
+        self, event_bus: EventBus, settings: TiltometerSettings
+    ) -> None:
+        """Engine can process events normally after reset."""
+        engine = InfluenceEngine(event_bus, settings)
+        engine.subscribe()
+
+        await event_bus.publish(
+            "sentiment.analyzed",
+            _make_sentiment_event(speaker_id="alice", valence=0.8, timestamp=1000.0),
+        )
+        engine.reset()
+
+        captured: list[dict[str, Any]] = []
+
+        async def capture(data: dict[str, Any]) -> None:
+            captured.append(data)
+
+        event_bus.subscribe("influence.updated", capture)
+
+        await event_bus.publish(
+            "sentiment.analyzed",
+            _make_sentiment_event(speaker_id="bob", valence=0.5, timestamp=2000.0),
+        )
+
+        assert len(captured) == 1
+        assert captured[0]["speaker_id"] == "bob"
+        assert "bob" in engine._speakers
+
+
 class TestInfluenceEngineGetScores:
     """Tests for get_speaker_scores."""
 

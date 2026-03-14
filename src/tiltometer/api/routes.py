@@ -4,16 +4,24 @@ from __future__ import annotations
 
 import time
 from collections import deque
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from tiltometer.api.schemas import (
+    EmotionDistributionItemSchema,
     EmotionScoreSchema,
     HealthSchema,
+    InfluenceSummaryItemSchema,
+    SessionAggregationSchema,
+    SessionControlResponse,
     SessionSchema,
+    SessionSummarySchema,
     SpeakerSchema,
+    SpeakerStatsSchema,
     TimelinePointSchema,
+    WordFrequencyItemSchema,
 )
 from tiltometer.events import (
     SENTIMENT_ANALYZED,
@@ -21,6 +29,16 @@ from tiltometer.events import (
     SESSION_STOPPED,
     EventBus,
 )
+from tiltometer.persistence.aggregations import (
+    compute_emotion_distribution,
+    compute_influence_summary,
+    compute_speaker_stats,
+    compute_word_frequency,
+)
+
+if TYPE_CHECKING:
+    from tiltometer.influence.engine import InfluenceEngine
+    from tiltometer.persistence.protocol import SessionRepository
 
 MAX_TIMELINE_POINTS = 500
 
@@ -29,6 +47,7 @@ class SessionState:
     """In-memory state tracking for the current session.
 
     Updated via EventBus subscriptions. Provides data for REST endpoints.
+    Accumulates utterances for in-memory aggregation of the live session.
     """
 
     def __init__(self) -> None:
@@ -39,6 +58,19 @@ class SessionState:
         self.speakers: dict[str, SpeakerSchema] = {}
         self.timeline: deque[TimelinePointSchema] = deque(maxlen=MAX_TIMELINE_POINTS)
         self.start_time: float = time.time()
+        self.utterances: list[dict[str, Any]] = []
+        self.influence_events: list[dict[str, Any]] = []
+
+    def reset(self) -> None:
+        """Clear all session data for a fresh start."""
+        self.session_id = None
+        self.audio_source = None
+        self.started_at = None
+        self.is_active = False
+        self.speakers.clear()
+        self.timeline.clear()
+        self.utterances.clear()
+        self.influence_events.clear()
 
     async def on_sentiment(self, data: dict[str, Any]) -> None:
         """Update speaker state from sentiment event.
@@ -66,6 +98,15 @@ class SessionState:
                 primary_emotion=data.get("primary_emotion", "neutral"),
             )
         )
+        self.utterances.append(data)
+
+    async def on_influence(self, data: dict[str, Any]) -> None:
+        """Accumulate influence event for aggregation.
+
+        Args:
+            data: Influence event payload.
+        """
+        self.influence_events.append(data)
 
     async def on_session_started(self, data: dict[str, Any]) -> None:
         """Handle session.started event.
@@ -87,12 +128,73 @@ class SessionState:
         self.is_active = False
 
 
-def create_router(event_bus: EventBus, state: SessionState) -> APIRouter:
+def _build_aggregation(
+    session_id: str,
+    sentiment_events: list[dict[str, Any]],
+    influence_events: list[dict[str, Any]],
+) -> SessionAggregationSchema:
+    """Build aggregation response from raw event lists.
+
+    Args:
+        session_id: Session identifier.
+        sentiment_events: List of sentiment event dicts.
+        influence_events: List of influence event dicts.
+
+    Returns:
+        Aggregation schema with computed metrics.
+    """
+    word_freq = compute_word_frequency(sentiment_events)
+    emotion_dist = compute_emotion_distribution(sentiment_events)
+    speaker_stats = compute_speaker_stats(sentiment_events)
+    influence_summary = compute_influence_summary(influence_events)
+
+    return SessionAggregationSchema(
+        session_id=session_id,
+        total_utterances=len(sentiment_events),
+        word_frequency=[
+            WordFrequencyItemSchema(word=w, count=c) for w, c in word_freq[:50]
+        ],
+        emotion_distribution=[
+            EmotionDistributionItemSchema(emotion=e, proportion=p)
+            for e, p in emotion_dist.items()
+        ],
+        speaker_stats=[
+            SpeakerStatsSchema(
+                speaker_id=sid,
+                utterance_count=int(s["utterance_count"]),
+                avg_valence=float(s["avg_valence"]),
+                dominant_emotion=s.get("dominant_emotion"),
+            )
+            for sid, s in speaker_stats.items()
+        ],
+        influence_summary=[
+            InfluenceSummaryItemSchema(
+                speaker_id=str(i["speaker_id"]),
+                avg_dominance=float(i["avg_dominance"]),
+                avg_mood_shift=float(i["avg_mood_shift"]),
+                avg_consistency=float(i["avg_consistency"]),
+                polarity=float(i["polarity"]),
+            )
+            for i in influence_summary
+        ],
+    )
+
+
+def create_router(
+    event_bus: EventBus,
+    state: SessionState,
+    repo: SessionRepository | None = None,
+    influence_engine: InfluenceEngine | None = None,
+    audio_source_name: str = "unknown",
+) -> APIRouter:
     """Create the API router with all REST endpoints.
 
     Args:
         event_bus: Event bus for subscribing to state updates.
         state: Session state container.
+        repo: Optional session repository for historical queries.
+        influence_engine: Optional influence engine to reset on new session.
+        audio_source_name: Name of the audio source for session metadata.
 
     Returns:
         Configured APIRouter with all endpoints.
@@ -103,6 +205,10 @@ def create_router(event_bus: EventBus, state: SessionState) -> APIRouter:
     event_bus.subscribe(SENTIMENT_ANALYZED, state.on_sentiment)
     event_bus.subscribe(SESSION_STARTED, state.on_session_started)
     event_bus.subscribe(SESSION_STOPPED, state.on_session_stopped)
+
+    from tiltometer.events import INFLUENCE_UPDATED
+
+    event_bus.subscribe(INFLUENCE_UPDATED, state.on_influence)
 
     @router.get("/health", response_model=HealthSchema)
     async def health() -> HealthSchema:
@@ -133,5 +239,160 @@ def create_router(event_bus: EventBus, state: SessionState) -> APIRouter:
     async def get_timeline() -> list[TimelinePointSchema]:
         """Get session timeline data."""
         return list(state.timeline)
+
+    @router.get("/sessions", response_model=list[SessionSummarySchema])
+    async def list_sessions(
+        limit: int = 50, offset: int = 0
+    ) -> list[SessionSummarySchema]:
+        """List all sessions, most recent first."""
+        sessions: list[SessionSummarySchema] = []
+
+        # Include current live session at the top
+        if state.session_id and state.started_at:
+            duration = time.time() - state.started_at if state.is_active else None
+            sessions.append(
+                SessionSummarySchema(
+                    session_id=state.session_id,
+                    audio_source=state.audio_source,
+                    started_at=state.started_at,
+                    ended_at=None if state.is_active else state.started_at,
+                    duration_s=duration,
+                )
+            )
+
+        # Add historical sessions from persistence
+        if repo is not None and repo.is_ready():
+            stored = await repo.list_sessions(limit=limit, offset=offset)
+            for s in stored:
+                # Skip current session (already included above)
+                if s["session_id"] == state.session_id:
+                    continue
+                started = float(s["started_at"])
+                ended = s.get("ended_at")
+                duration = float(ended) - started if ended else None
+                sessions.append(
+                    SessionSummarySchema(
+                        session_id=s["session_id"],
+                        audio_source=s.get("audio_source"),
+                        started_at=started,
+                        ended_at=float(ended) if ended else None,
+                        duration_s=duration,
+                    )
+                )
+
+        return sessions
+
+    @router.get("/sessions/{session_id}", response_model=SessionSummarySchema)
+    async def get_session_by_id(session_id: str) -> SessionSummarySchema:
+        """Get a single session by ID."""
+        # Check if it's the current live session
+        if session_id == state.session_id and state.started_at:
+            duration = time.time() - state.started_at if state.is_active else None
+            return SessionSummarySchema(
+                session_id=state.session_id,
+                audio_source=state.audio_source,
+                started_at=state.started_at,
+                ended_at=None if state.is_active else state.started_at,
+                duration_s=duration,
+            )
+
+        # Look up in persistence
+        if repo is not None and repo.is_ready():
+            s = await repo.get_session(session_id)
+            if s is not None:
+                started = float(s["started_at"])
+                ended = s.get("ended_at")
+                duration = float(ended) - started if ended else None
+                return SessionSummarySchema(
+                    session_id=s["session_id"],
+                    audio_source=s.get("audio_source"),
+                    started_at=started,
+                    ended_at=float(ended) if ended else None,
+                    duration_s=duration,
+                )
+
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    @router.get(
+        "/sessions/{session_id}/aggregations",
+        response_model=SessionAggregationSchema,
+    )
+    async def get_session_aggregations(
+        session_id: str,
+    ) -> SessionAggregationSchema:
+        """Get aggregated analytics for a session."""
+        # Current live session — use in-memory data
+        if session_id == state.session_id:
+            return _build_aggregation(
+                session_id, state.utterances, state.influence_events
+            )
+
+        # Historical session — query persistence
+        if repo is not None and repo.is_ready():
+            s = await repo.get_session(session_id)
+            if s is not None:
+                sentiment = await repo.get_session_sentiment(session_id)
+                influence = await repo.get_session_influence(session_id)
+                return _build_aggregation(session_id, sentiment, influence)
+
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    @router.post("/session/start", response_model=SessionControlResponse)
+    async def start_session() -> SessionControlResponse:
+        """Start a new session, resetting all state."""
+        if state.is_active:
+            raise HTTPException(status_code=409, detail="Session already active")
+
+        new_id = uuid4().hex
+        now = time.time()
+
+        # Reset accumulated state
+        state.reset()
+        if influence_engine is not None:
+            influence_engine.reset()
+
+        # Persist new session
+        if repo is not None and repo.is_ready():
+            await repo.create_session(new_id, audio_source_name, now)
+
+        # Publish event (triggers state.on_session_started + WS broadcast)
+        await event_bus.publish(
+            SESSION_STARTED,
+            {
+                "session_id": new_id,
+                "timestamp": now,
+                "audio_source": audio_source_name,
+            },
+        )
+
+        return SessionControlResponse(
+            session_id=new_id, action="started", timestamp=now
+        )
+
+    @router.post("/session/stop", response_model=SessionControlResponse)
+    async def stop_session() -> SessionControlResponse:
+        """Stop the current session."""
+        if not state.is_active:
+            raise HTTPException(status_code=409, detail="No active session")
+
+        session_id = state.session_id or ""
+        now = time.time()
+
+        # Persist session end
+        if repo is not None and repo.is_ready():
+            await repo.end_session(session_id, now)
+
+        # Publish event (triggers state.on_session_stopped + WS broadcast)
+        await event_bus.publish(
+            SESSION_STOPPED,
+            {
+                "session_id": session_id,
+                "timestamp": now,
+            },
+        )
+
+        return SessionControlResponse(
+            session_id=session_id, action="stopped", timestamp=now
+        )
 
     return router

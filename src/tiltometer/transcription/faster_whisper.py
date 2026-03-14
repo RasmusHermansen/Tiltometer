@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -15,6 +16,37 @@ if TYPE_CHECKING:
 from tiltometer.transcription.protocol import TranscriptionResult, WordTiming
 
 logger = logging.getLogger(__name__)
+
+# Post-processing filter thresholds
+_NO_SPEECH_THRESHOLD = 0.6
+_COMPRESSION_RATIO_THRESHOLD = 2.4
+_AVG_LOGPROB_THRESHOLD = -1.0
+_MIN_TEXT_LENGTH = 2
+_REPETITION_COUNT = 3
+
+
+def _has_repeated_phrases(text: str, threshold: int = _REPETITION_COUNT) -> bool:
+    """Detect text with repeated phrases (hallucination indicator).
+
+    Args:
+        text: Text to check for repetitions.
+        threshold: Number of repetitions to trigger filtering.
+
+    Returns:
+        True if repeated phrases are detected.
+    """
+    words = text.split()
+    if len(words) < threshold:
+        return False
+    # Check for repeated n-grams (1-4 words)
+    for n in range(1, min(5, len(words) // threshold + 1)):
+        for i in range(len(words) - n * threshold + 1):
+            phrase = " ".join(words[i : i + n])
+            pattern = re.escape(phrase)
+            matches = re.findall(pattern, text)
+            if len(matches) >= threshold:
+                return True
+    return False
 
 
 class FasterWhisperEngine:
@@ -29,6 +61,12 @@ class FasterWhisperEngine:
         self._model_size = settings.whisper_model_size
         self._device = settings.whisper_device
         self._compute_type = settings.whisper_compute_type
+        self._language = settings.whisper_language
+        self._beam_size = settings.whisper_beam_size
+        self._initial_prompt = settings.whisper_initial_prompt
+        self._condition_on_previous_text = settings.whisper_condition_on_previous_text
+        self._word_timestamps = settings.whisper_word_timestamps
+        self._repetition_penalty = settings.whisper_repetition_penalty
         self._model: Any = None  # faster_whisper.WhisperModel
         self._ready = False
 
@@ -70,23 +108,75 @@ class FasterWhisperEngine:
         if not self._ready or self._model is None:
             raise RuntimeError("Engine not initialized")
 
+        transcribe_kwargs: dict[str, Any] = {
+            "beam_size": self._beam_size,
+            "condition_on_previous_text": self._condition_on_previous_text,
+            "vad_filter": False,
+            "word_timestamps": self._word_timestamps,
+            "repetition_penalty": self._repetition_penalty,
+        }
+        if self._language is not None:
+            transcribe_kwargs["language"] = self._language
+        if self._initial_prompt is not None:
+            transcribe_kwargs["initial_prompt"] = self._initial_prompt
+
         loop = asyncio.get_event_loop()
         segments, info = await loop.run_in_executor(
             None,
-            lambda: self._model.transcribe(
-                chunk,
-                beam_size=1,
-                condition_on_previous_text=False,
-                vad_filter=False,
-            ),
+            lambda: self._model.transcribe(chunk, **transcribe_kwargs),
         )
 
         # Materialize segments (generator)
         segment_list = await loop.run_in_executor(None, list, segments)
 
-        text = " ".join(s.text.strip() for s in segment_list)
-        words: list[WordTiming] = []
+        # Post-processing: filter low-quality segments
+        filtered_segments = []
         for seg in segment_list:
+            no_speech = getattr(seg, "no_speech_prob", 0.0)
+            compression = getattr(seg, "compression_ratio", 0.0)
+
+            if no_speech > _NO_SPEECH_THRESHOLD:
+                logger.debug(
+                    "Filtered segment (no_speech_prob=%.2f): %s",
+                    no_speech,
+                    seg.text,
+                )
+                continue
+            if compression > _COMPRESSION_RATIO_THRESHOLD:
+                logger.debug(
+                    "Filtered segment (compression_ratio=%.2f): %s",
+                    compression,
+                    seg.text,
+                )
+                continue
+            if seg.avg_logprob < _AVG_LOGPROB_THRESHOLD:
+                logger.debug(
+                    "Filtered segment (avg_logprob=%.2f): %s",
+                    seg.avg_logprob,
+                    seg.text,
+                )
+                continue
+            filtered_segments.append(seg)
+
+        text = " ".join(s.text.strip() for s in filtered_segments)
+
+        # Repetition filter on combined text
+        if _has_repeated_phrases(text):
+            logger.debug("Filtered entire result (repeated phrases): %s", text)
+            text = ""
+
+        # Min-length filter
+        if len(text) < _MIN_TEXT_LENGTH:
+            return TranscriptionResult(
+                text="",
+                language=info.language,
+                duration_s=chunk.shape[0] / sample_rate,
+                words=None,
+                confidence=0.0,
+            )
+
+        words: list[WordTiming] = []
+        for seg in filtered_segments:
             if seg.words:
                 for w in seg.words:
                     words.append(
@@ -101,11 +191,11 @@ class FasterWhisperEngine:
                     )
 
         duration = chunk.shape[0] / sample_rate
-        avg_logprob = sum(s.avg_log_prob for s in segment_list) / max(
-            len(segment_list), 1
+        avg_logprob = sum(s.avg_logprob for s in filtered_segments) / max(
+            len(filtered_segments), 1
         )
         # Convert log probability to 0-1 confidence
-        confidence = math.exp(avg_logprob) if segment_list else 0.0
+        confidence = math.exp(avg_logprob) if filtered_segments else 0.0
 
         return TranscriptionResult(
             text=text,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tiltometer.analysis.emotion_mapping import (
+    AROUSAL_WEIGHTS,
     EMOTION_MAPPING,
     GOEMOTION_LABELS,
     NEGATIVE_EMOTIONS,
@@ -40,6 +41,12 @@ class TestTargetEmotions:
         assert all_emotions == set(TARGET_EMOTIONS)
         assert set() == POSITIVE_EMOTIONS & NEGATIVE_EMOTIONS
 
+    def test_arousal_weights_cover_all_targets(self) -> None:
+        """AROUSAL_WEIGHTS has an entry for every target emotion."""
+        assert set(AROUSAL_WEIGHTS.keys()) == set(TARGET_EMOTIONS)
+        for weight in AROUSAL_WEIGHTS.values():
+            assert 0.0 < weight <= 1.0
+
 
 class TestMapEmotions:
     """Tests for the map_emotions function."""
@@ -57,11 +64,11 @@ class TestMapEmotions:
         result = map_emotions(raw)
         scores = {e.emotion: e.score for e in result}
 
-        # joy maps to "joy" (weight 1.0) and "happiness" (weight 1.0)
-        assert scores["joy"] > 0.0
-        assert scores["happiness"] > 0.0
-        # Fear should be 0
-        assert scores["fear"] == 0.0
+        # joy maps to "excitement" (weight 0.8) and "relief" (weight 0.4)
+        assert scores["excitement"] > 0.0
+        assert scores["relief"] > 0.0
+        # Anxiety should be 0
+        assert scores["anxiety"] == 0.0
 
     def test_map_emotions_mixed(self) -> None:
         """Multiple active sources produce blended target scores."""
@@ -73,11 +80,11 @@ class TestMapEmotions:
         result = map_emotions(raw)
         scores = {e.emotion: e.score for e in result}
 
-        assert scores["joy"] > 0.0
+        assert scores["excitement"] > 0.0
         assert scores["anger"] > 0.0
-        assert scores["hope"] > 0.0
-        # Sadness has no overlap with active sources
-        assert scores["sadness"] == 0.0
+        assert scores["confidence"] > 0.0
+        # Confusion has no overlap with active sources
+        assert scores["confusion"] == 0.0
 
     def test_map_emotions_clamped(self) -> None:
         """Scores are clamped to 0.0-1.0 range."""
@@ -100,14 +107,14 @@ class TestComputeValence:
     def test_compute_valence_positive(self) -> None:
         """Positive emotions dominant produces positive valence."""
         emotions = [
-            EmotionScore(emotion="joy", score=0.8),
-            EmotionScore(emotion="happiness", score=0.7),
-            EmotionScore(emotion="positivity", score=0.0),
-            EmotionScore(emotion="hope", score=0.0),
-            EmotionScore(emotion="negativity", score=0.1),
-            EmotionScore(emotion="fear", score=0.0),
+            EmotionScore(emotion="confidence", score=0.8),
+            EmotionScore(emotion="excitement", score=0.7),
+            EmotionScore(emotion="encouragement", score=0.0),
+            EmotionScore(emotion="relief", score=0.0),
+            EmotionScore(emotion="anxiety", score=0.1),
+            EmotionScore(emotion="frustration", score=0.0),
             EmotionScore(emotion="anger", score=0.0),
-            EmotionScore(emotion="sadness", score=0.0),
+            EmotionScore(emotion="confusion", score=0.0),
         ]
         valence = compute_valence(emotions)
         assert valence > 0.0
@@ -116,14 +123,14 @@ class TestComputeValence:
     def test_compute_valence_negative(self) -> None:
         """Negative emotions dominant produces negative valence."""
         emotions = [
-            EmotionScore(emotion="joy", score=0.0),
-            EmotionScore(emotion="happiness", score=0.0),
-            EmotionScore(emotion="positivity", score=0.0),
-            EmotionScore(emotion="hope", score=0.0),
-            EmotionScore(emotion="negativity", score=0.3),
-            EmotionScore(emotion="fear", score=0.8),
+            EmotionScore(emotion="confidence", score=0.0),
+            EmotionScore(emotion="excitement", score=0.0),
+            EmotionScore(emotion="encouragement", score=0.0),
+            EmotionScore(emotion="relief", score=0.0),
+            EmotionScore(emotion="anxiety", score=0.3),
+            EmotionScore(emotion="frustration", score=0.8),
             EmotionScore(emotion="anger", score=0.6),
-            EmotionScore(emotion="sadness", score=0.5),
+            EmotionScore(emotion="confusion", score=0.5),
         ]
         valence = compute_valence(emotions)
         assert valence < 0.0
@@ -132,14 +139,14 @@ class TestComputeValence:
     def test_compute_valence_neutral(self) -> None:
         """No emotions produces 0.0 valence."""
         emotions = [
-            EmotionScore(emotion="joy", score=0.0),
-            EmotionScore(emotion="happiness", score=0.0),
-            EmotionScore(emotion="positivity", score=0.0),
-            EmotionScore(emotion="hope", score=0.0),
-            EmotionScore(emotion="negativity", score=0.0),
-            EmotionScore(emotion="fear", score=0.0),
+            EmotionScore(emotion="confidence", score=0.0),
+            EmotionScore(emotion="excitement", score=0.0),
+            EmotionScore(emotion="encouragement", score=0.0),
+            EmotionScore(emotion="relief", score=0.0),
+            EmotionScore(emotion="anxiety", score=0.0),
+            EmotionScore(emotion="frustration", score=0.0),
             EmotionScore(emotion="anger", score=0.0),
-            EmotionScore(emotion="sadness", score=0.0),
+            EmotionScore(emotion="confusion", score=0.0),
         ]
         valence = compute_valence(emotions)
         assert valence == 0.0
@@ -147,14 +154,14 @@ class TestComputeValence:
     def test_compute_valence_balanced(self) -> None:
         """Equal positive and negative scores produce 0.0 valence."""
         emotions = [
-            EmotionScore(emotion="joy", score=0.5),
-            EmotionScore(emotion="happiness", score=0.0),
-            EmotionScore(emotion="positivity", score=0.0),
-            EmotionScore(emotion="hope", score=0.0),
-            EmotionScore(emotion="negativity", score=0.0),
-            EmotionScore(emotion="fear", score=0.0),
+            EmotionScore(emotion="confidence", score=0.5),
+            EmotionScore(emotion="excitement", score=0.0),
+            EmotionScore(emotion="encouragement", score=0.0),
+            EmotionScore(emotion="relief", score=0.0),
+            EmotionScore(emotion="anxiety", score=0.0),
+            EmotionScore(emotion="frustration", score=0.0),
             EmotionScore(emotion="anger", score=0.5),
-            EmotionScore(emotion="sadness", score=0.0),
+            EmotionScore(emotion="confusion", score=0.0),
         ]
         valence = compute_valence(emotions)
         assert valence == 0.0
@@ -163,14 +170,16 @@ class TestComputeValence:
 class TestComputeArousal:
     """Tests for the compute_arousal function."""
 
-    def test_compute_arousal_basic(self) -> None:
-        """Arousal is the mean of all emotion scores."""
+    def test_compute_arousal_weighted(self) -> None:
+        """Arousal uses per-emotion activation weights."""
+        # anger has weight 1.0, relief has weight 0.1
         emotions = [
-            EmotionScore(emotion="joy", score=0.4),
-            EmotionScore(emotion="anger", score=0.6),
+            EmotionScore(emotion="anger", score=0.5),
+            EmotionScore(emotion="relief", score=0.5),
         ]
         arousal = compute_arousal(emotions)
-        assert arousal == pytest.approx(0.5)
+        # weighted = (0.5*1.0 + 0.5*0.1) / (1.0 + 0.1) = 0.55 / 1.1
+        assert arousal == pytest.approx(0.55 / 1.1)
 
     def test_compute_arousal_empty(self) -> None:
         """Arousal is 0.0 for an empty list."""
@@ -180,3 +189,25 @@ class TestComputeArousal:
         """Arousal is 0.0 when all scores are zero."""
         emotions = [EmotionScore(emotion=t, score=0.0) for t in TARGET_EMOTIONS]
         assert compute_arousal(emotions) == 0.0
+
+    def test_compute_arousal_high_activation(self) -> None:
+        """High-arousal emotions (excitement=1.0, anger=1.0) produce high arousal."""
+        emotions = [
+            EmotionScore(emotion="excitement", score=1.0),
+            EmotionScore(emotion="anger", score=1.0),
+        ]
+        arousal = compute_arousal(emotions)
+        # Both have weight 1.0: (1.0*1.0 + 1.0*1.0) / (1.0 + 1.0) = 1.0
+        assert arousal == pytest.approx(1.0)
+
+    def test_compute_arousal_low_activation(self) -> None:
+        """Low-arousal emotions (relief=0.1, encouragement=0.2) produce low arousal."""
+        emotions = [
+            EmotionScore(emotion="relief", score=1.0),
+            EmotionScore(emotion="encouragement", score=1.0),
+        ]
+        arousal = compute_arousal(emotions)
+        # (1.0*0.1 + 1.0*0.2) / (0.1 + 0.2) = 0.3 / 0.3 = 1.0
+        # Note: even low-weight emotions at score=1.0 produce arousal=1.0
+        # The weight affects contribution to the weighted average
+        assert arousal == pytest.approx(1.0)

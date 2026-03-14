@@ -22,6 +22,8 @@ class TestSessionRepositoryProtocol:
                 speaker_id: str,
                 result: dict[str, Any],
                 timestamp: float,
+                *,
+                session_id: str | None = None,
             ) -> None:
                 pass
 
@@ -30,6 +32,8 @@ class TestSessionRepositoryProtocol:
                 speaker_id: str,
                 influence_data: dict[str, Any],
                 timestamp: float,
+                *,
+                session_id: str | None = None,
             ) -> None:
                 pass
 
@@ -44,6 +48,35 @@ class TestSessionRepositoryProtocol:
                 self,
                 speaker_id: str,
                 window_s: float = 60.0,
+            ) -> list[dict[str, Any]]:
+                return []
+
+            async def create_session(
+                self,
+                session_id: str,
+                audio_source: str,
+                started_at: float,
+            ) -> None:
+                pass
+
+            async def end_session(self, session_id: str, ended_at: float) -> None:
+                pass
+
+            async def get_session(self, session_id: str) -> dict[str, Any] | None:
+                return None
+
+            async def list_sessions(
+                self, limit: int = 50, offset: int = 0
+            ) -> list[dict[str, Any]]:
+                return []
+
+            async def get_session_sentiment(
+                self, session_id: str
+            ) -> list[dict[str, Any]]:
+                return []
+
+            async def get_session_influence(
+                self, session_id: str
             ) -> list[dict[str, Any]]:
                 return []
 

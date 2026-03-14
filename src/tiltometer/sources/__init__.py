@@ -8,6 +8,7 @@ from tiltometer.sources.base import (
 )
 from tiltometer.sources.discord import DiscordAudioSource
 from tiltometer.sources.file import FileAudioSource
+from tiltometer.sources.microphone import MicrophoneAudioSource
 
 __all__ = [
     "AudioChunk",
@@ -16,4 +17,5 @@ __all__ = [
     "AudioStream",
     "DiscordAudioSource",
     "FileAudioSource",
+    "MicrophoneAudioSource",
 ]

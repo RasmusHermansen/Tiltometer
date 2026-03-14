@@ -4,9 +4,31 @@ Last updated: 2026-03-14
 
 ## Next Up
 
-(No pending items — all levels complete)
+(No pending items — session functionality complete)
 
 ## Completed
+
+### Session Start/Stop Controls — 2026-03-14
+- `InfluenceEngine.reset()` clears speaker state and group history for new sessions
+- `SessionState.reset()` clears all session data for fresh start
+- `SessionControlResponse` schema for start/stop action responses
+- `POST /api/session/start` — creates new session, resets state, 409 if already active
+- `POST /api/session/stop` — ends current session, 409 if no active session
+- WebSocket broadcasts `session_started` and `session_stopped` events
+- `create_app` accepts external `SessionState` and `InfluenceEngine`
+- `__main__.py` externalizes SessionState, gates `on_transcription` by `is_active`, fixes shutdown
+- Dashboard: Stop/Start session buttons in header, `resetCharts()`, `resetAudioStream()`, session WS handlers
+- 16 new tests (6 routes, 3 engine, 3 app, 2 websocket, 2 integration fixes), 308 total passing, mypy strict, ruff clean
+
+### Session Functionality — 2026-03-14
+- Protocol extension: 6 new methods on SessionRepository (create_session, end_session, get_session, list_sessions, get_session_sentiment, get_session_influence), session_id keyword on store_sentiment/store_influence
+- PostgreSQL: sessions table, session_id column on sentiment_events/influence_snapshots, 6 new query implementations
+- Aggregation engine: 4 pure functions (word frequency, emotion distribution, speaker stats, influence summary) + stop words
+- Pipeline: session_id threaded through sentiment payloads, influence payloads, persistence callbacks, lifecycle calls
+- API: 3 new endpoints (GET /api/sessions, /api/sessions/{id}, /api/sessions/{id}/aggregations), 6 new Pydantic schemas
+- Dashboard: Live/Sessions tab navigation, session history browser, aggregation visualizations (word freq bar chart, emotion doughnut, speaker/influence tables)
+- NullRepository: all new methods as no-ops
+- 130 tests in modified modules (23 new aggregation tests, 12 new postgres tests, 8 new null tests, 10 new API tests, 7 new schema tests), mypy strict, ruff clean
 
 ### Dashboard Polish & Audio Stream Visualization — 2026-03-14
 - Backend: added AUDIO_ACTIVITY event, public `is_speaking` VAD property, audio activity callback in pipeline, websocket handler, wired in __main__.py

@@ -36,68 +36,78 @@ GOEMOTION_LABELS: list[str] = [
     "neutral",
 ]
 
-# 8 target emotions used by the Tiltometer pipeline
+# 8 target emotions (radar order: 0-3 healthy, 4-7 warning)
 TARGET_EMOTIONS: list[str] = [
-    "joy",
-    "happiness",
-    "positivity",
-    "hope",
-    "negativity",
-    "fear",
+    "confidence",
+    "excitement",
+    "encouragement",
+    "relief",
+    "anxiety",
+    "frustration",
     "anger",
-    "sadness",
+    "confusion",
 ]
 
 # Mapping: target_emotion -> [(source_label, weight), ...]
 EMOTION_MAPPING: dict[str, list[tuple[str, float]]] = {
-    "joy": [
-        ("joy", 1.0),
-        ("amusement", 0.8),
-        ("excitement", 0.7),
-        ("relief", 0.5),
-    ],
-    "happiness": [
-        ("joy", 1.0),
-        ("amusement", 0.8),
-        ("love", 0.7),
-        ("gratitude", 0.6),
-        ("pride", 0.5),
-    ],
-    "positivity": [
-        ("admiration", 0.8),
-        ("approval", 0.7),
+    "confidence": [
+        ("pride", 1.0),
         ("optimism", 0.8),
-        ("caring", 0.6),
+        ("approval", 0.6),
     ],
-    "hope": [
-        ("optimism", 1.0),
+    "excitement": [
+        ("excitement", 1.0),
+        ("joy", 0.8),
+        ("amusement", 0.6),
     ],
-    "negativity": [
-        ("annoyance", 0.8),
-        ("disapproval", 0.7),
-        ("disappointment", 0.8),
-        ("disgust", 0.6),
+    "encouragement": [
+        ("caring", 1.0),
+        ("admiration", 0.8),
+        ("gratitude", 0.7),
+        ("love", 0.6),
     ],
-    "fear": [
+    "relief": [
+        ("relief", 1.0),
+        ("gratitude", 0.6),
+        ("joy", 0.4),
+    ],
+    "anxiety": [
         ("fear", 1.0),
-        ("nervousness", 0.7),
+        ("nervousness", 0.9),
+        ("embarrassment", 0.5),
+    ],
+    "frustration": [
+        ("annoyance", 1.0),
+        ("disappointment", 0.9),
+        ("disapproval", 0.8),
     ],
     "anger": [
         ("anger", 1.0),
-        ("annoyance", 0.6),
-        ("disgust", 0.5),
+        ("disgust", 0.8),
+        ("annoyance", 0.5),
     ],
-    "sadness": [
-        ("sadness", 1.0),
-        ("grief", 0.9),
-        ("disappointment", 0.6),
-        ("remorse", 0.7),
+    "confusion": [
+        ("confusion", 1.0),
+        ("surprise", 0.7),
+        ("realization", 0.5),
     ],
 }
 
 # Positive/negative groupings for valence calculation
-POSITIVE_EMOTIONS: set[str] = {"joy", "happiness", "positivity", "hope"}
-NEGATIVE_EMOTIONS: set[str] = {"negativity", "fear", "anger", "sadness"}
+POSITIVE_EMOTIONS: set[str] = {"confidence", "excitement", "encouragement", "relief"}
+NEGATIVE_EMOTIONS: set[str] = {"anxiety", "frustration", "anger", "confusion"}
+
+# Per-emotion arousal weights (activation level)
+AROUSAL_WEIGHTS: dict[str, float] = {
+    "confidence": 0.3,
+    "excitement": 1.0,
+    "encouragement": 0.2,
+    "relief": 0.1,
+    "confusion": 0.3,
+    "frustration": 0.7,
+    "anxiety": 0.8,
+    "anger": 1.0,
+}
 
 
 def map_emotions(raw_scores: dict[str, float]) -> list[EmotionScore]:
@@ -141,8 +151,8 @@ def compute_valence(emotions: list[EmotionScore]) -> float:
 def compute_arousal(emotions: list[EmotionScore]) -> float:
     """Compute arousal from 0.0 (calm) to 1.0 (excited).
 
-    Arousal is the mean of all emotion scores; higher scores indicate
-    more emotional activation.
+    Uses per-emotion activation weights so high-arousal emotions
+    (anger, excitement) contribute more than low-arousal ones (relief).
 
     Args:
         emotions: List of EmotionScore from map_emotions().
@@ -152,4 +162,12 @@ def compute_arousal(emotions: list[EmotionScore]) -> float:
     """
     if not emotions:
         return 0.0
-    return sum(e.score for e in emotions) / len(emotions)
+    total_weight = 0.0
+    weighted_sum = 0.0
+    for e in emotions:
+        w = AROUSAL_WEIGHTS.get(e.emotion, 0.0)
+        weighted_sum += e.score * w
+        total_weight += w
+    if total_weight == 0.0:
+        return 0.0
+    return weighted_sum / total_weight

@@ -72,3 +72,68 @@ class TimelinePointSchema(BaseModel):
     speaker_id: str
     valence: float
     primary_emotion: str
+
+
+# --- Session browser schemas ---
+
+
+class SessionControlResponse(BaseModel):
+    """Response for session start/stop actions."""
+
+    session_id: str
+    action: str
+    timestamp: float
+
+
+class SessionSummarySchema(BaseModel):
+    """Summary of a session for the session list."""
+
+    session_id: str
+    audio_source: str | None = None
+    started_at: float
+    ended_at: float | None = None
+    duration_s: float | None = None
+
+
+class WordFrequencyItemSchema(BaseModel):
+    """Single word frequency entry."""
+
+    word: str
+    count: int
+
+
+class EmotionDistributionItemSchema(BaseModel):
+    """Single emotion proportion entry."""
+
+    emotion: str
+    proportion: float
+
+
+class SpeakerStatsSchema(BaseModel):
+    """Per-speaker aggregated statistics."""
+
+    speaker_id: str
+    utterance_count: int
+    avg_valence: float
+    dominant_emotion: str | None = None
+
+
+class InfluenceSummaryItemSchema(BaseModel):
+    """Per-speaker influence summary."""
+
+    speaker_id: str
+    avg_dominance: float
+    avg_mood_shift: float
+    avg_consistency: float
+    polarity: float
+
+
+class SessionAggregationSchema(BaseModel):
+    """Full aggregation data for a session."""
+
+    session_id: str
+    total_utterances: int
+    word_frequency: list[WordFrequencyItemSchema]
+    emotion_distribution: list[EmotionDistributionItemSchema]
+    speaker_stats: list[SpeakerStatsSchema]
+    influence_summary: list[InfluenceSummaryItemSchema]

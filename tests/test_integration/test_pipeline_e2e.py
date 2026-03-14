@@ -71,18 +71,18 @@ def _make_sentiment_result() -> SentimentResult:
     return SentimentResult(
         text="I am very happy about this",
         emotions=[
-            EmotionScore(emotion="joy", score=0.85),
-            EmotionScore(emotion="optimism", score=0.60),
-            EmotionScore(emotion="love", score=0.10),
-            EmotionScore(emotion="surprise", score=0.05),
-            EmotionScore(emotion="anger", score=0.02),
-            EmotionScore(emotion="sadness", score=0.01),
-            EmotionScore(emotion="fear", score=0.01),
-            EmotionScore(emotion="disgust", score=0.01),
+            EmotionScore(emotion="confidence", score=0.40),
+            EmotionScore(emotion="excitement", score=0.85),
+            EmotionScore(emotion="encouragement", score=0.10),
+            EmotionScore(emotion="relief", score=0.30),
+            EmotionScore(emotion="anxiety", score=0.02),
+            EmotionScore(emotion="frustration", score=0.01),
+            EmotionScore(emotion="anger", score=0.01),
+            EmotionScore(emotion="confusion", score=0.01),
         ],
         valence=0.8,
         arousal=0.6,
-        primary_emotion="joy",
+        primary_emotion="excitement",
         confidence=0.85,
         model_name="SamLowe/roberta-base-go_emotions",
     )
@@ -148,7 +148,7 @@ class TestFullPipelineE2E:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.__main__ import _build_sentiment_payload
 
-            payload = _build_sentiment_payload(sentiment, meta)
+            payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
 
         worker = TranscriptionWorker(mock_engine, on_result=on_transcription)
@@ -162,7 +162,7 @@ class TestFullPipelineE2E:
         event = captured[0]
         assert event["speaker_id"] == "alice"
         assert event["text"] == "I am very happy about this"
-        assert event["primary_emotion"] == "joy"
+        assert event["primary_emotion"] == "excitement"
         assert event["valence"] == 0.8
         assert len(event["emotions"]) == 8
 
@@ -187,7 +187,7 @@ class TestFullPipelineE2E:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.__main__ import _build_sentiment_payload
 
-            payload = _build_sentiment_payload(sentiment, meta)
+            payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
 
         worker = TranscriptionWorker(mock_engine, on_result=on_transcription)
@@ -225,7 +225,7 @@ class TestFullPipelineE2E:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.__main__ import _build_sentiment_payload
 
-            payload = _build_sentiment_payload(sentiment, meta)
+            payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
 
         worker = TranscriptionWorker(mock_engine, on_result=on_transcription)
@@ -290,7 +290,9 @@ class TestFullPipelineE2E:
         }
         await event_bus.publish(SENTIMENT_ANALYZED, sentiment_data)
 
-        repo.store_sentiment.assert_called_once_with("alice", sentiment_data, 100.0)
+        repo.store_sentiment.assert_called_once_with(
+            "alice", sentiment_data, 100.0, session_id=None
+        )
 
         influence_data = {
             "speaker_id": "alice",
@@ -299,5 +301,7 @@ class TestFullPipelineE2E:
         }
         await event_bus.publish(INFLUENCE_UPDATED, influence_data)
 
-        repo.store_influence.assert_called_once_with("alice", influence_data, 101.0)
+        repo.store_influence.assert_called_once_with(
+            "alice", influence_data, 101.0, session_id=None
+        )
         await repo.shutdown()

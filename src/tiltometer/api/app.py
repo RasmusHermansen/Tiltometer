@@ -18,6 +18,8 @@ if TYPE_CHECKING:
 
     from tiltometer.config import TiltometerSettings
     from tiltometer.events import EventBus
+    from tiltometer.influence.engine import InfluenceEngine
+    from tiltometer.persistence.protocol import SessionRepository
 
 logger = logging.getLogger(__name__)
 
@@ -27,18 +29,25 @@ DASHBOARD_DIR = Path(__file__).resolve().parent.parent.parent.parent / "dashboar
 def create_app(
     settings: TiltometerSettings,
     event_bus: EventBus,
+    repo: SessionRepository | None = None,
+    session_state: SessionState | None = None,
+    influence_engine: InfluenceEngine | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
     Args:
         settings: Application settings.
         event_bus: Event bus for pub/sub communication.
+        repo: Optional session repository for historical queries.
+        session_state: Optional external session state; creates new if None.
+        influence_engine: Optional influence engine for session reset.
 
     Returns:
         Configured FastAPI application.
     """
     ws_manager = ConnectionManager(event_bus)
-    session_state = SessionState()
+    if session_state is None:
+        session_state = SessionState()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -57,7 +66,13 @@ def create_app(
     )
 
     # REST routes
-    router = create_router(event_bus, session_state)
+    router = create_router(
+        event_bus,
+        session_state,
+        repo,
+        influence_engine=influence_engine,
+        audio_source_name=settings.audio_source,
+    )
     app.include_router(router)
 
     # WebSocket endpoint

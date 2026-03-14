@@ -14,6 +14,7 @@ import uvicorn
 
 from tiltometer.analysis.huggingface import HuggingFaceAnalyzer
 from tiltometer.api.app import create_app
+from tiltometer.api.routes import SessionState
 from tiltometer.config import load_settings
 from tiltometer.events import (
     AUDIO_ACTIVITY,
@@ -120,13 +121,14 @@ def _create_audio_source(
 
 
 def _build_sentiment_payload(
-    sentiment: SentimentResult, meta: AudioChunkMeta
+    sentiment: SentimentResult, meta: AudioChunkMeta, session_id: str
 ) -> dict[str, Any]:
     """Build event payload from sentiment result and audio metadata.
 
     Args:
         sentiment: The analyzed sentiment result.
         meta: Audio chunk metadata with speaker information.
+        session_id: Current session identifier.
 
     Returns:
         Dictionary payload for the SENTIMENT_ANALYZED event.
@@ -143,6 +145,7 @@ def _build_sentiment_payload(
         "confidence": sentiment.confidence,
         "model_name": sentiment.model_name,
         "timestamp": time.time(),
+        "session_id": session_id,
     }
 
 
@@ -155,10 +158,20 @@ def _subscribe_persistence(event_bus: EventBus, repo: SessionRepository) -> None
     """
 
     async def _on_sentiment(data: dict[str, Any]) -> None:
-        await repo.store_sentiment(data["speaker_id"], data, data["timestamp"])
+        await repo.store_sentiment(
+            data["speaker_id"],
+            data,
+            data["timestamp"],
+            session_id=data.get("session_id"),
+        )
 
     async def _on_influence(data: dict[str, Any]) -> None:
-        await repo.store_influence(data["speaker_id"], data, data["timestamp"])
+        await repo.store_influence(
+            data["speaker_id"],
+            data,
+            data["timestamp"],
+            session_id=data.get("session_id"),
+        )
 
     event_bus.subscribe(SENTIMENT_ANALYZED, _on_sentiment)
     event_bus.subscribe(INFLUENCE_UPDATED, _on_influence)
@@ -192,7 +205,7 @@ async def _async_main(settings: TiltometerSettings, args: argparse.Namespace) ->
     """
     # 1. Core
     event_bus = EventBus()
-    session_id = uuid4().hex
+    session_state = SessionState()
 
     # 2. Audio source
     source = _create_audio_source(settings, args)
@@ -216,11 +229,14 @@ async def _async_main(settings: TiltometerSettings, args: argparse.Namespace) ->
     engine = FasterWhisperEngine(settings)
     analyzer = HuggingFaceAnalyzer(settings)
 
-    # 5. Transcription→Sentiment callback
+    # 5. Transcription->Sentiment callback (gated by session state)
     async def on_transcription(result: Any, meta: AudioChunkMeta) -> None:
+        if not session_state.is_active:
+            return
         sentiment = await analyzer.analyze(result.text)
         await event_bus.publish(
-            SENTIMENT_ANALYZED, _build_sentiment_payload(sentiment, meta)
+            SENTIMENT_ANALYZED,
+            _build_sentiment_payload(sentiment, meta, session_state.session_id or ""),
         )
 
     worker = TranscriptionWorker(engine, on_result=on_transcription)
@@ -240,18 +256,26 @@ async def _async_main(settings: TiltometerSettings, args: argparse.Namespace) ->
     influence.subscribe()
     _subscribe_persistence(event_bus, repo)
 
-    # 8. Session start
+    # 8. Session start — persist and publish
+    initial_session_id = uuid4().hex
+    await repo.create_session(initial_session_id, settings.audio_source, time.time())
     await event_bus.publish(
         SESSION_STARTED,
         {
-            "session_id": session_id,
+            "session_id": initial_session_id,
             "timestamp": time.time(),
             "audio_source": settings.audio_source,
         },
     )
 
     # 9. FastAPI app
-    app = create_app(settings, event_bus)
+    app = create_app(
+        settings,
+        event_bus,
+        repo,
+        session_state=session_state,
+        influence_engine=influence,
+    )
 
     # 10. Run concurrently
     await worker.start()
@@ -274,14 +298,18 @@ async def _async_main(settings: TiltometerSettings, args: argparse.Namespace) ->
     await engine.shutdown()
     await analyzer.shutdown()
     influence.unsubscribe()
-    await event_bus.publish(
-        SESSION_STOPPED,
-        {
-            "session_id": session_id,
-            "timestamp": time.time(),
-        },
-    )
-    await repo.shutdown()  # last — receives SESSION_STOPPED
+
+    # End session — persist and publish (only if still active)
+    if session_state.is_active and session_state.session_id:
+        await repo.end_session(session_state.session_id, time.time())
+        await event_bus.publish(
+            SESSION_STOPPED,
+            {
+                "session_id": session_state.session_id,
+                "timestamp": time.time(),
+            },
+        )
+    await repo.shutdown()  # last -- receives SESSION_STOPPED
 
 
 def main(argv: list[str] | None = None) -> None:

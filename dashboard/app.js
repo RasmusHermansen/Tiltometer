@@ -9,9 +9,18 @@
         hasData: false
     };
 
+    var emotionHistory = {};
+    var EMA_ALPHA = 0.35;
+
     var reconnectDelay = 1000;
     var MAX_RECONNECT_DELAY = 30000;
     var previousRanks = {};
+
+    var MAX_TRANSCRIPTIONS = 50;
+    var MAX_STREAM_TEXT = 50;
+    var SPEAKER_COLORS = ['#3fb950', '#58a6ff', '#a371f7', '#d29922', '#f85149', '#bc8cff', '#ff7b72', '#79c0ff'];
+    var speakerColorIndex = {};
+    var nextColorIdx = 0;
 
     function connect() {
         var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -46,6 +55,8 @@
             if (msg.type === 'audio_activity' && typeof handleAudioActivity === 'function') {
                 handleAudioActivity(msg.data);
             }
+            if (msg.type === 'session_started') handleSessionStarted(msg.data);
+            if (msg.type === 'session_stopped') handleSessionStopped(msg.data);
         };
     }
 
@@ -66,10 +77,134 @@
         pulse.classList.add('active');
     }
 
+    function smoothEmotions(speakerId, emotions) {
+        var newScores = {};
+        for (var i = 0; i < emotions.length; i++) {
+            newScores[emotions[i].emotion] = emotions[i].score;
+        }
+
+        if (!emotionHistory[speakerId]) {
+            emotionHistory[speakerId] = newScores;
+            return emotions;
+        }
+
+        var old = emotionHistory[speakerId];
+        var smoothed = {};
+        // Blend new scores into running average
+        for (var key in newScores) {
+            var prev = old.hasOwnProperty(key) ? old[key] : 0;
+            smoothed[key] = EMA_ALPHA * newScores[key] + (1 - EMA_ALPHA) * prev;
+        }
+        // Decay emotions not in new event
+        for (var okey in old) {
+            if (!newScores.hasOwnProperty(okey)) {
+                smoothed[okey] = (1 - EMA_ALPHA) * old[okey];
+            }
+        }
+        emotionHistory[speakerId] = smoothed;
+
+        var result = [];
+        for (var sk in smoothed) {
+            result.push({ emotion: sk, score: smoothed[sk] });
+        }
+        return result;
+    }
+
+    function buildSmoothedSpeakers() {
+        var smoothed = {};
+        var ids = Object.keys(state.speakers);
+        for (var i = 0; i < ids.length; i++) {
+            var id = ids[i];
+            var raw = state.speakers[id];
+            smoothed[id] = { emotions: smoothEmotions(id, raw.emotions || []) };
+        }
+        return smoothed;
+    }
+
+    function getSpeakerColor(speakerId) {
+        if (!speakerColorIndex.hasOwnProperty(speakerId)) {
+            speakerColorIndex[speakerId] = SPEAKER_COLORS[nextColorIdx % SPEAKER_COLORS.length];
+            nextColorIdx++;
+        }
+        return speakerColorIndex[speakerId];
+    }
+
+    function formatTranscriptTime(timestamp) {
+        var d = new Date(timestamp * 1000);
+        var h = d.getHours().toString().padStart(2, '0');
+        var m = d.getMinutes().toString().padStart(2, '0');
+        var s = d.getSeconds().toString().padStart(2, '0');
+        return h + ':' + m + ':' + s;
+    }
+
+    function truncateText(str, max) {
+        if (str.length <= max) return str;
+        return str.substring(0, max - 1) + '\u2026';
+    }
+
+    function addTranscription(data) {
+        if (!data.text || !data.text.trim()) return;
+
+        var color = getSpeakerColor(data.speaker_id);
+
+        // Push to flowing canvas stream
+        if (window.transcriptStream) {
+            window.transcriptStream.entries.push({
+                text: truncateText(data.text.trim(), MAX_STREAM_TEXT),
+                speakerLabel: data.speaker_id,
+                color: color,
+                sampleIndex: window.audioStreamState ? window.audioStreamState.totalSamples : 0,
+                cachedWidth: null,
+                speakerLabelWidth: null,
+                createdAt: performance.now()
+            });
+        }
+
+        // Also add to the collapsed transcript log (accessibility fallback)
+        var container = document.querySelector('.transcription-entries');
+        if (!container) return;
+
+        var empty = container.querySelector('.feed-empty');
+        if (empty) empty.remove();
+
+        var entry = document.createElement('div');
+        entry.className = 'transcription-entry';
+
+        var speaker = document.createElement('span');
+        speaker.className = 'transcript-speaker';
+        speaker.textContent = data.speaker_id;
+        speaker.style.color = color;
+
+        var text = document.createElement('span');
+        text.className = 'transcript-text';
+        text.textContent = data.text;
+
+        var time = document.createElement('span');
+        time.className = 'transcript-time';
+        time.textContent = formatTranscriptTime(data.timestamp);
+
+        entry.appendChild(speaker);
+        entry.appendChild(text);
+        entry.appendChild(time);
+        container.appendChild(entry);
+
+        // Trim oldest entries
+        while (container.children.length > MAX_TRANSCRIPTIONS) {
+            container.removeChild(container.firstChild);
+        }
+
+        // Auto-scroll only if user is near the bottom
+        var feed = document.getElementById('transcription-feed');
+        if (feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 30) {
+            feed.scrollTop = feed.scrollHeight;
+        }
+    }
+
     function handleSentiment(data) {
         state.speakers[data.speaker_id] = data;
+        addTranscription(data);
         updateSpeakerList();
-        if (typeof updateRadarChart === 'function') updateRadarChart(state.speakers);
+        if (typeof updateRadarChart === 'function') updateRadarChart(buildSmoothedSpeakers());
         if (typeof addTimelinePoint === 'function') {
             addTimelinePoint(data.timestamp, data.speaker_id, data.valence);
         }
@@ -278,6 +413,115 @@
 
         previousRanks = newRanks;
     }
+
+    function handleSessionStarted(data) {
+        // Clear all accumulated state
+        state.speakers = {};
+        state.influence = {};
+        emotionHistory = {};
+        previousRanks = {};
+
+        // Reset DOM — speaker list
+        var speakerList = document.getElementById('speaker-list');
+        if (speakerList) {
+            speakerList.innerHTML = '';
+            var emptyState = document.createElement('div');
+            emptyState.className = 'empty-state';
+            var eq = document.createElement('div');
+            eq.className = 'eq-bars';
+            for (var i = 0; i < 3; i++) {
+                var bar = document.createElement('div');
+                bar.className = 'eq-bar';
+                eq.appendChild(bar);
+            }
+            var label = document.createElement('span');
+            label.textContent = 'Waiting for speech\u2026';
+            emptyState.appendChild(eq);
+            emptyState.appendChild(label);
+            speakerList.appendChild(emptyState);
+        }
+
+        // Reset DOM — leaderboard
+        var leaderboard = document.getElementById('leaderboard');
+        if (leaderboard) {
+            leaderboard.innerHTML = '';
+            var emptyState2 = document.createElement('div');
+            emptyState2.className = 'empty-state';
+            var eq2 = document.createElement('div');
+            eq2.className = 'eq-bars';
+            for (var j = 0; j < 3; j++) {
+                var bar2 = document.createElement('div');
+                bar2.className = 'eq-bar';
+                eq2.appendChild(bar2);
+            }
+            var label2 = document.createElement('span');
+            label2.textContent = 'Waiting for data\u2026';
+            emptyState2.appendChild(eq2);
+            emptyState2.appendChild(label2);
+            leaderboard.appendChild(emptyState2);
+        }
+
+        // Reset DOM — transcript entries
+        var entries = document.querySelector('.transcription-entries');
+        if (entries) {
+            entries.innerHTML = '';
+            var feedEmpty = document.createElement('div');
+            feedEmpty.className = 'feed-empty';
+            feedEmpty.textContent = 'Waiting for speech\u2026';
+            entries.appendChild(feedEmpty);
+        }
+
+        // Reset charts and audio stream
+        if (typeof resetCharts === 'function') resetCharts();
+        if (typeof resetAudioStream === 'function') resetAudioStream();
+
+        // Reset data pulse
+        state.hasData = false;
+        var pulse = document.getElementById('data-pulse');
+        if (pulse) {
+            pulse.classList.remove('active');
+            var pulseLabel = pulse.querySelector('.pulse-label');
+            if (pulseLabel) pulseLabel.textContent = 'No data';
+        }
+
+        // Toggle buttons — show Stop, hide Start
+        var stopBtn = document.getElementById('btn-stop-session');
+        var startBtn = document.getElementById('btn-start-session');
+        if (stopBtn) stopBtn.style.display = '';
+        if (startBtn) startBtn.style.display = 'none';
+    }
+
+    function handleSessionStopped(data) {
+        // Update pulse label
+        var pulse = document.getElementById('data-pulse');
+        if (pulse) {
+            var pulseLabel = pulse.querySelector('.pulse-label');
+            if (pulseLabel) pulseLabel.textContent = 'Session ended';
+            pulse.classList.remove('active');
+        }
+
+        // Toggle buttons — show Start, hide Stop
+        var stopBtn = document.getElementById('btn-stop-session');
+        var startBtn = document.getElementById('btn-start-session');
+        if (stopBtn) stopBtn.style.display = 'none';
+        if (startBtn) startBtn.style.display = '';
+    }
+
+    window.startSession = function() {
+        fetch('/api/session/start', { method: 'POST' })
+            .then(function(res) {
+                if (!res.ok) return res.json().then(function(err) { console.warn('Start session failed:', err.detail); });
+            })
+            .catch(function(err) { console.error('Start session error:', err); });
+    };
+
+    window.stopSession = function() {
+        fetch('/api/session/stop', { method: 'POST' })
+            .then(function(res) {
+                if (!res.ok) return res.json().then(function(err) { console.warn('Stop session failed:', err.detail); });
+            })
+            .catch(function(err) { console.error('Stop session error:', err); });
+    };
 
     connect();
 })();

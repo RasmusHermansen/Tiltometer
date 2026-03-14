@@ -63,18 +63,18 @@ def _make_mock_analyzer() -> MagicMock:
         return_value=SentimentResult(
             text="test speech",
             emotions=[
-                EmotionScore(emotion="joy", score=0.7),
-                EmotionScore(emotion="optimism", score=0.5),
-                EmotionScore(emotion="neutral", score=0.3),
-                EmotionScore(emotion="surprise", score=0.1),
-                EmotionScore(emotion="anger", score=0.05),
-                EmotionScore(emotion="sadness", score=0.02),
-                EmotionScore(emotion="fear", score=0.01),
-                EmotionScore(emotion="disgust", score=0.01),
+                EmotionScore(emotion="confidence", score=0.30),
+                EmotionScore(emotion="excitement", score=0.70),
+                EmotionScore(emotion="encouragement", score=0.10),
+                EmotionScore(emotion="relief", score=0.20),
+                EmotionScore(emotion="anxiety", score=0.05),
+                EmotionScore(emotion="frustration", score=0.02),
+                EmotionScore(emotion="anger", score=0.01),
+                EmotionScore(emotion="confusion", score=0.01),
             ],
             valence=0.7,
             arousal=0.5,
-            primary_emotion="joy",
+            primary_emotion="excitement",
             confidence=0.7,
             model_name="test",
         )
@@ -119,7 +119,7 @@ class TestConcurrentLoad:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.__main__ import _build_sentiment_payload
 
-            payload = _build_sentiment_payload(sentiment, meta)
+            payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
 
         worker = TranscriptionWorker(mock_engine, on_result=on_transcription)
@@ -156,7 +156,7 @@ class TestConcurrentLoad:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.__main__ import _build_sentiment_payload
 
-            payload = _build_sentiment_payload(sentiment, meta)
+            payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
 
         worker = TranscriptionWorker(mock_engine, on_result=on_transcription)
@@ -195,7 +195,7 @@ class TestConcurrentLoad:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.__main__ import _build_sentiment_payload
 
-            payload = _build_sentiment_payload(sentiment, meta)
+            payload = _build_sentiment_payload(sentiment, meta, "test-session")
             await event_bus.publish(SENTIMENT_ANALYZED, payload)
 
         worker = TranscriptionWorker(mock_engine, on_result=on_transcription)

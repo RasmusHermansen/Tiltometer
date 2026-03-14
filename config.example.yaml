@@ -5,11 +5,25 @@
 # Audio source: "discord" or "microphone"
 audio_source: discord
 discord_token: ""
+# Microphone device index (null = system default; run python -m sounddevice to list)
+microphone_device: null
 
 # Transcription (faster-whisper)
 whisper_model_size: large-v3-turbo
 whisper_device: cuda
-whisper_compute_type: int8_float16
+whisper_compute_type: float16
+# Language hint: ISO 639-1 code. null = auto-detect. Set to avoid misdetection.
+whisper_language: da
+# Beam search width: 1 = greedy (fast), 5 = beam search (accurate)
+whisper_beam_size: 5
+# Prime the decoder with expected language/vocabulary
+whisper_initial_prompt: "Denne samtale er på dansk."
+# Use prior segment text as context for better coherence
+whisper_condition_on_previous_text: true
+# Enable word-level timestamps
+whisper_word_timestamps: true
+# Penalize repeated tokens (reduces hallucinated loops)
+whisper_repetition_penalty: 1.2
 
 # Sentiment analysis (HuggingFace)
 sentiment_model_name: SamLowe/roberta-base-go_emotions

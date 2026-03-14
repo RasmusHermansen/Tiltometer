@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 from tiltometer.api.schemas import (
+    EmotionDistributionItemSchema,
     EmotionScoreSchema,
     HealthSchema,
+    InfluenceSummaryItemSchema,
     SentimentEventSchema,
+    SessionAggregationSchema,
     SessionSchema,
+    SessionSummarySchema,
     SpeakerSchema,
+    SpeakerStatsSchema,
     TimelinePointSchema,
+    WordFrequencyItemSchema,
 )
 
 
@@ -127,3 +133,114 @@ class TestTimelinePointSchema:
         assert point.speaker_id == "user1"
         assert point.valence == 0.5
         assert point.primary_emotion == "joy"
+
+
+class TestSessionSummarySchema:
+    """Tests for SessionSummarySchema."""
+
+    def test_creation(self) -> None:
+        """Session summary with all fields."""
+        schema = SessionSummarySchema(
+            session_id="sess-1",
+            audio_source="discord",
+            started_at=1000.0,
+            ended_at=2000.0,
+            duration_s=1000.0,
+        )
+        assert schema.session_id == "sess-1"
+        assert schema.duration_s == 1000.0
+
+    def test_active_session(self) -> None:
+        """Active session has no ended_at or duration."""
+        schema = SessionSummarySchema(
+            session_id="sess-1",
+            started_at=1000.0,
+        )
+        assert schema.ended_at is None
+        assert schema.duration_s is None
+
+
+class TestWordFrequencyItemSchema:
+    """Tests for WordFrequencyItemSchema."""
+
+    def test_creation(self) -> None:
+        """Word frequency item with word and count."""
+        schema = WordFrequencyItemSchema(word="hello", count=5)
+        assert schema.word == "hello"
+        assert schema.count == 5
+
+
+class TestEmotionDistributionItemSchema:
+    """Tests for EmotionDistributionItemSchema."""
+
+    def test_creation(self) -> None:
+        """Emotion distribution item with emotion and proportion."""
+        schema = EmotionDistributionItemSchema(emotion="joy", proportion=0.45)
+        assert schema.emotion == "joy"
+        assert schema.proportion == 0.45
+
+
+class TestSpeakerStatsSchema:
+    """Tests for SpeakerStatsSchema."""
+
+    def test_creation(self) -> None:
+        """Speaker stats with all fields."""
+        schema = SpeakerStatsSchema(
+            speaker_id="user1",
+            utterance_count=10,
+            avg_valence=0.5,
+            dominant_emotion="joy",
+        )
+        assert schema.utterance_count == 10
+        assert schema.dominant_emotion == "joy"
+
+
+class TestInfluenceSummaryItemSchema:
+    """Tests for InfluenceSummaryItemSchema."""
+
+    def test_creation(self) -> None:
+        """Influence summary item with all fields."""
+        schema = InfluenceSummaryItemSchema(
+            speaker_id="user1",
+            avg_dominance=0.7,
+            avg_mood_shift=0.2,
+            avg_consistency=0.8,
+            polarity=1.0,
+        )
+        assert schema.avg_dominance == 0.7
+        assert schema.polarity == 1.0
+
+
+class TestSessionAggregationSchema:
+    """Tests for SessionAggregationSchema."""
+
+    def test_creation(self) -> None:
+        """Full aggregation schema with all fields."""
+        schema = SessionAggregationSchema(
+            session_id="sess-1",
+            total_utterances=5,
+            word_frequency=[WordFrequencyItemSchema(word="test", count=3)],
+            emotion_distribution=[
+                EmotionDistributionItemSchema(emotion="joy", proportion=0.6)
+            ],
+            speaker_stats=[
+                SpeakerStatsSchema(
+                    speaker_id="user1",
+                    utterance_count=5,
+                    avg_valence=0.3,
+                )
+            ],
+            influence_summary=[
+                InfluenceSummaryItemSchema(
+                    speaker_id="user1",
+                    avg_dominance=0.5,
+                    avg_mood_shift=0.1,
+                    avg_consistency=0.9,
+                    polarity=1.0,
+                )
+            ],
+        )
+        assert schema.session_id == "sess-1"
+        assert schema.total_utterances == 5
+        assert len(schema.word_frequency) == 1
+        assert len(schema.emotion_distribution) == 1

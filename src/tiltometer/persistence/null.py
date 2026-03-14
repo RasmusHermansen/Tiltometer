@@ -16,12 +16,22 @@ class NullRepository:
         """No-op initialization."""
 
     async def store_sentiment(
-        self, speaker_id: str, result: dict[str, Any], timestamp: float
+        self,
+        speaker_id: str,
+        result: dict[str, Any],
+        timestamp: float,
+        *,
+        session_id: str | None = None,
     ) -> None:
         """Discard sentiment data."""
 
     async def store_influence(
-        self, speaker_id: str, influence_data: dict[str, Any], timestamp: float
+        self,
+        speaker_id: str,
+        influence_data: dict[str, Any],
+        timestamp: float,
+        *,
+        session_id: str | None = None,
     ) -> None:
         """Discard influence data."""
 
@@ -47,6 +57,61 @@ class NullRepository:
         Args:
             speaker_id: Unique identifier for the speaker.
             window_s: Time window in seconds (ignored).
+
+        Returns:
+            Always an empty list.
+        """
+        return []
+
+    async def create_session(
+        self, session_id: str, audio_source: str, started_at: float
+    ) -> None:
+        """No-op session creation."""
+
+    async def end_session(self, session_id: str, ended_at: float) -> None:
+        """No-op session end."""
+
+    async def get_session(self, session_id: str) -> dict[str, Any] | None:
+        """Return None — no sessions stored.
+
+        Args:
+            session_id: Session identifier (ignored).
+
+        Returns:
+            Always None.
+        """
+        return None
+
+    async def list_sessions(
+        self, limit: int = 50, offset: int = 0
+    ) -> list[dict[str, Any]]:
+        """Return empty session list.
+
+        Args:
+            limit: Maximum number of sessions (ignored).
+            offset: Offset (ignored).
+
+        Returns:
+            Always an empty list.
+        """
+        return []
+
+    async def get_session_sentiment(self, session_id: str) -> list[dict[str, Any]]:
+        """Return empty sentiment list.
+
+        Args:
+            session_id: Session identifier (ignored).
+
+        Returns:
+            Always an empty list.
+        """
+        return []
+
+    async def get_session_influence(self, session_id: str) -> list[dict[str, Any]]:
+        """Return empty influence list.
+
+        Args:
+            session_id: Session identifier (ignored).
 
         Returns:
             Always an empty list.

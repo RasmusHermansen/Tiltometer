@@ -1,36 +1,76 @@
-// Tiltometer Audio Stream Visualization — canvas waveform + per-speaker level meters
+// Tiltometer Audio Stream Visualization — canvas waveform + flowing transcript overlay
 (function() {
     'use strict';
 
     var BUFFER_SIZE = 300; // ~30s at 10Hz
+    var NUM_LANES = 2;
+    var LANE_GAP_PX = 20; // min horizontal gap between entries in same lane
+    var MAX_TEXT_CHARS = 50;
+    var FADE_IN_MS = 300;
     var buffer = [];
+    var totalSampleCount = 0;
     var canvas = null;
     var ctx = null;
+    var tCanvas = null;
+    var tCtx = null;
     var animFrameId = null;
     var speakerMeters = {};
     var decayTimers = {};
+    var lastSampleTime = 0;
+    var sampleInterval = 100;
+    var fractionalOffset = 0;
+
+    // Shared state for cross-IIFE communication
+    window.audioStreamState = { totalSamples: 0, bufferSize: BUFFER_SIZE };
+    window.transcriptStream = { entries: [] };
 
     function initCanvas() {
         canvas = document.getElementById('audio-canvas');
         if (!canvas) return;
         ctx = canvas.getContext('2d');
-        resizeCanvas();
 
-        var ro = new ResizeObserver(function() { resizeCanvas(); });
+        tCanvas = document.getElementById('transcript-canvas');
+        if (tCanvas) tCtx = tCanvas.getContext('2d');
+
+        resizeCanvases();
+
+        var ro = new ResizeObserver(function() { resizeCanvases(); });
         ro.observe(canvas.parentElement);
 
         renderLoop();
     }
 
-    function resizeCanvas() {
+    function resizeCanvases() {
         if (!canvas) return;
         var rect = canvas.parentElement.getBoundingClientRect();
-        canvas.width = rect.width * (window.devicePixelRatio || 1);
-        canvas.height = rect.height * (window.devicePixelRatio || 1);
+        var dpr = window.devicePixelRatio || 1;
+        var w = rect.width * dpr;
+        var h = rect.height * dpr;
+
+        canvas.width = w;
+        canvas.height = h;
+
+        if (tCanvas) {
+            tCanvas.width = w;
+            tCanvas.height = h;
+        }
+
+        // Invalidate cached text widths on resize
+        var entries = window.transcriptStream.entries;
+        for (var i = 0; i < entries.length; i++) {
+            entries[i].cachedWidth = null;
+            entries[i].speakerLabelWidth = null;
+        }
     }
 
     function renderLoop() {
+        // Compute fractional offset for smooth sub-sample scrolling
+        if (lastSampleTime > 0) {
+            var elapsed = performance.now() - lastSampleTime;
+            fractionalOffset = Math.min(elapsed / sampleInterval, 1.0);
+        }
         drawWaveform();
+        drawTranscripts();
         animFrameId = requestAnimationFrame(renderLoop);
     }
 
@@ -42,32 +82,36 @@
 
         ctx.clearRect(0, 0, w, h);
 
+        // Waveform occupies the lower 75% of the canvas
+        var waveTop = h * 0.25;
+        var waveH = h * 0.75;
+
         if (buffer.length === 0) {
-            // Draw subtle baseline
+            // Draw subtle baseline in waveform area
             ctx.strokeStyle = 'rgba(88, 166, 255, 0.1)';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(0, h / 2);
-            ctx.lineTo(w, h / 2);
+            ctx.moveTo(0, waveTop + waveH / 2);
+            ctx.lineTo(w, waveTop + waveH / 2);
             ctx.stroke();
             return;
         }
 
         var barWidth = Math.max(1, (w / BUFFER_SIZE));
         var gap = Math.max(0.5, barWidth * 0.15);
+        var scrollOffset = fractionalOffset * barWidth;
 
         for (var i = 0; i < buffer.length; i++) {
             var sample = buffer[i];
-            var x = w - (buffer.length - i) * barWidth;
+            var x = w - (buffer.length - i) * barWidth - scrollOffset;
             if (x + barWidth < 0) continue;
 
-            var level = Math.min(sample.rms * 5, 1); // amplify for visibility
-            var barH = Math.max(1 * dpr, level * (h * 0.9));
-            var y = (h - barH) / 2;
+            var level = Math.min(sample.rms * 5, 1);
+            var barH = Math.max(1 * dpr, level * (waveH * 0.9));
+            var y = waveTop + (waveH - barH) / 2;
 
             if (sample.is_speech) {
                 ctx.fillStyle = 'rgba(88, 166, 255, 0.85)';
-                // Glow
                 ctx.shadowColor = 'rgba(88, 166, 255, 0.4)';
                 ctx.shadowBlur = 4 * dpr;
             } else {
@@ -79,6 +123,104 @@
             ctx.fillRect(x, y, barWidth - gap, barH);
         }
         ctx.shadowBlur = 0;
+    }
+
+    function drawTranscripts() {
+        if (!tCtx || !tCanvas) return;
+        var w = tCanvas.width;
+        var h = tCanvas.height;
+        var dpr = window.devicePixelRatio || 1;
+        var entries = window.transcriptStream.entries;
+
+        tCtx.clearRect(0, 0, w, h);
+        if (entries.length === 0) return;
+
+        var barWidth = Math.max(1, (w / BUFFER_SIZE));
+        var fontSize = Math.round(11 * dpr);
+        var boldFont = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+        var normalFont = fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+
+        // Lanes occupy top ~30% of canvas
+        var laneRegionH = h * 0.30;
+        var laneHeight = laneRegionH / NUM_LANES;
+        var laneGap = LANE_GAP_PX * dpr;
+        var spacerAfterSpeaker = 5 * dpr;
+
+        var now = performance.now();
+        var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Cache text measurements on first encounter
+        for (var m = 0; m < entries.length; m++) {
+            var e = entries[m];
+            if (e.cachedWidth === null || e.cachedWidth === undefined) {
+                tCtx.font = boldFont;
+                e.speakerLabelWidth = tCtx.measureText(e.speakerLabel).width;
+                tCtx.font = normalFont;
+                e.cachedWidth = e.speakerLabelWidth + spacerAfterSpeaker + tCtx.measureText(e.text).width;
+            }
+        }
+
+        // Reset lane right-edge trackers
+        var rightEdges = [];
+        for (var l = 0; l < NUM_LANES; l++) rightEdges[l] = -Infinity;
+
+        // Draw entries oldest-first (leftmost) so lanes fill naturally
+        for (var i = 0; i < entries.length; i++) {
+            var entry = entries[i];
+            var age = totalSampleCount - entry.sampleIndex;
+            var scrollOff = fractionalOffset * barWidth;
+            var x = w - age * barWidth - scrollOff;
+
+            // Off-screen left — skip
+            if (x + entry.cachedWidth < 0) continue;
+
+            // Lane assignment — greedy topmost available
+            var lane = -1;
+            for (var li = 0; li < NUM_LANES; li++) {
+                if (x > rightEdges[li] + laneGap) {
+                    lane = li;
+                    break;
+                }
+            }
+            if (lane === -1) lane = NUM_LANES - 1; // overflow to last lane
+
+            var yCenter = lane * laneHeight + laneHeight / 2;
+            rightEdges[lane] = x + entry.cachedWidth;
+
+            // Fade-in
+            var fadeIn = reducedMotion ? 1 : Math.min(1, (now - entry.createdAt) / FADE_IN_MS);
+            tCtx.globalAlpha = fadeIn * 0.92;
+
+            // Text shadow for readability over waveform bars
+            tCtx.shadowColor = 'rgba(10, 14, 20, 0.85)';
+            tCtx.shadowBlur = 3 * dpr;
+
+            // Speaker label (bold, colored)
+            tCtx.font = boldFont;
+            tCtx.fillStyle = entry.color;
+            tCtx.textBaseline = 'middle';
+            tCtx.fillText(entry.speakerLabel, x, yCenter);
+
+            // Transcript text (normal, light)
+            tCtx.font = normalFont;
+            tCtx.fillStyle = 'rgba(225, 232, 240, 0.9)';
+            tCtx.fillText(entry.text, x + entry.speakerLabelWidth + spacerAfterSpeaker, yCenter);
+
+            tCtx.shadowBlur = 0;
+            tCtx.globalAlpha = 1.0;
+        }
+
+        // Prune entries that have scrolled off-screen
+        while (entries.length > 0) {
+            var oldest = entries[0];
+            var oldestAge = totalSampleCount - oldest.sampleIndex;
+            var oldestX = w - oldestAge * barWidth;
+            if (oldestX + (oldest.cachedWidth || 0) < 0) {
+                entries.shift();
+            } else {
+                break;
+            }
+        }
     }
 
     function updateSpeakerMeter(data) {
@@ -111,7 +253,7 @@
         }
 
         var fill = el.querySelector('.meter-fill');
-        var pct = Math.min(data.rms_level * 400, 100); // amplify
+        var pct = Math.min(data.rms_level * 400, 100);
         fill.style.width = pct + '%';
 
         if (data.is_speech) {
@@ -136,8 +278,35 @@
         buffer.push({ rms: data.rms_level, is_speech: data.is_speech });
         if (buffer.length > BUFFER_SIZE) buffer.shift();
 
+        // Smooth scrolling: track sample arrival timing
+        var now = performance.now();
+        if (lastSampleTime > 0) {
+            sampleInterval = 0.8 * sampleInterval + 0.2 * (now - lastSampleTime);
+        }
+        lastSampleTime = now;
+
+        // Monotonic counter for transcript sync
+        totalSampleCount++;
+        window.audioStreamState.totalSamples = totalSampleCount;
+
         // Update per-speaker meter
         updateSpeakerMeter(data);
+    };
+
+    window.resetAudioStream = function() {
+        buffer.length = 0;
+        totalSampleCount = 0;
+        window.audioStreamState.totalSamples = 0;
+        window.transcriptStream.entries.length = 0;
+
+        // Clear speaker meters
+        var container = document.getElementById('speaker-levels');
+        if (container) container.innerHTML = '';
+        speakerMeters = {};
+        for (var id in decayTimers) {
+            clearTimeout(decayTimers[id]);
+        }
+        decayTimers = {};
     };
 
     document.addEventListener('DOMContentLoaded', initCanvas);

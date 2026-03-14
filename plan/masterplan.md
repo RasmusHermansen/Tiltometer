@@ -151,21 +151,21 @@ Microphone:
 **Design:**
 - **Model:** `SamLowe/roberta-base-go_emotions` (125M params, 28 emotion labels, multi-label)
 - **Runs on CPU** by default (avoids GPU contention with Whisper; ~15-50ms inference per segment)
-- **Emotion mapping:** GoEmotions 28 labels → 8 target emotions (joy, happiness, positivity, hope, negativity, fear, anger, sadness) via configurable weighted mapping
-- **Derived metrics:** `valence` (-1 to 1, net positive/negative) and `arousal` (0 to 1, emotional intensity)
+- **Emotion mapping:** GoEmotions 28 labels → 8 high-stakes target emotions via configurable weighted mapping. Top half (0-3) = healthy signals, bottom half (4-7) = warning signals. Opposing emotions sit across from each other on the radar.
+- **Derived metrics:** `valence` (-1 to 1, net positive/negative) and `arousal` (0 to 1, weighted by per-emotion activation level)
 - **Future:** `ClaudeAnalyzer` implementation using Anthropic API for richer analysis
 
-**Target emotion taxonomy:**
-| Target Emotion | GoEmotions Sources |
-|---|---|
-| joy | joy, amusement, excitement, relief |
-| happiness | joy, amusement, love, gratitude, pride |
-| positivity | admiration, approval, optimism, caring |
-| hope | optimism |
-| negativity | annoyance, disapproval, disappointment, disgust |
-| fear | fear, nervousness |
-| anger | anger, annoyance, disgust |
-| sadness | sadness, grief, disappointment, remorse |
+**Target emotion taxonomy (radar order):**
+| # | Target Emotion | Opposite | GoEmotions Sources (weight) |
+|---|---|---|---|
+| 0 | confidence | anxiety | pride (1.0), optimism (0.8), approval (0.6) |
+| 1 | excitement | frustration | excitement (1.0), joy (0.8), amusement (0.6) |
+| 2 | encouragement | anger | caring (1.0), admiration (0.8), gratitude (0.7), love (0.6) |
+| 3 | relief | confusion | relief (1.0), gratitude (0.6), joy (0.4) |
+| 4 | anxiety | confidence | fear (1.0), nervousness (0.9), embarrassment (0.5) |
+| 5 | frustration | excitement | annoyance (1.0), disappointment (0.9), disapproval (0.8) |
+| 6 | anger | encouragement | anger (1.0), disgust (0.8), annoyance (0.5) |
+| 7 | confusion | relief | confusion (1.0), surprise (0.7), realization (0.5) |
 
 **Library:** `transformers>=4.47`, `torch>=2.5`
 

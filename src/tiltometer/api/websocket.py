@@ -10,6 +10,8 @@ from tiltometer.events import (
     AUDIO_ACTIVITY,
     INFLUENCE_UPDATED,
     SENTIMENT_ANALYZED,
+    SESSION_STARTED,
+    SESSION_STOPPED,
     EventBus,
 )
 
@@ -35,12 +37,16 @@ class ConnectionManager:
         self._event_bus.subscribe(SENTIMENT_ANALYZED, self._on_sentiment)
         self._event_bus.subscribe(INFLUENCE_UPDATED, self._on_influence)
         self._event_bus.subscribe(AUDIO_ACTIVITY, self._on_audio_activity)
+        self._event_bus.subscribe(SESSION_STARTED, self._on_session_started)
+        self._event_bus.subscribe(SESSION_STOPPED, self._on_session_stopped)
 
     def unsubscribe(self) -> None:
         """Unsubscribe from events."""
         self._event_bus.unsubscribe(SENTIMENT_ANALYZED, self._on_sentiment)
         self._event_bus.unsubscribe(INFLUENCE_UPDATED, self._on_influence)
         self._event_bus.unsubscribe(AUDIO_ACTIVITY, self._on_audio_activity)
+        self._event_bus.unsubscribe(SESSION_STARTED, self._on_session_started)
+        self._event_bus.unsubscribe(SESSION_STOPPED, self._on_session_stopped)
 
     async def connect(self, websocket: WebSocket) -> None:
         """Accept and register a WebSocket connection.
@@ -89,6 +95,14 @@ class ConnectionManager:
     async def _on_audio_activity(self, data: dict[str, Any]) -> None:
         """Handle audio.activity events."""
         await self.broadcast({"type": "audio_activity", "data": data})
+
+    async def _on_session_started(self, data: dict[str, Any]) -> None:
+        """Handle session.started events."""
+        await self.broadcast({"type": "session_started", "data": data})
+
+    async def _on_session_stopped(self, data: dict[str, Any]) -> None:
+        """Handle session.stopped events."""
+        await self.broadcast({"type": "session_stopped", "data": data})
 
     @property
     def connection_count(self) -> int:

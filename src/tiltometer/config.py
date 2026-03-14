@@ -55,6 +55,10 @@ class TiltometerSettings(BaseSettings):
         description="Audio source type: 'discord' or 'microphone'",
     )
     discord_token: str = Field(default="", description="Discord bot token")
+    microphone_device: int | None = Field(
+        default=None,
+        description="Microphone device index (None = system default)",
+    )
 
     # --- Transcription ---
     whisper_model_size: str = Field(
@@ -66,8 +70,32 @@ class TiltometerSettings(BaseSettings):
         description="Device for Whisper inference: 'cuda' or 'cpu'",
     )
     whisper_compute_type: str = Field(
-        default="int8_float16",
+        default="float16",
         description="CTranslate2 compute type",
+    )
+    whisper_language: str | None = Field(
+        default=None,
+        description="ISO 639-1 language code (e.g. 'da'). None = auto-detect",
+    )
+    whisper_beam_size: int = Field(
+        default=5,
+        description="Beam search width (1=greedy, 5=accurate)",
+    )
+    whisper_initial_prompt: str | None = Field(
+        default=None,
+        description="Context prompt to prime the decoder",
+    )
+    whisper_condition_on_previous_text: bool = Field(
+        default=True,
+        description="Use prior segment text as context",
+    )
+    whisper_word_timestamps: bool = Field(
+        default=True,
+        description="Enable word-level timing",
+    )
+    whisper_repetition_penalty: float = Field(
+        default=1.2,
+        description="Penalize repeated tokens",
     )
 
     # --- Sentiment ---

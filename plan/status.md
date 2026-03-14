@@ -1,6 +1,6 @@
 # Implementation Status
 
-## Phase: Integration Complete
+## Phase: Session Start/Stop Controls Complete
 
 Last updated: 2026-03-14
 
@@ -12,7 +12,7 @@ Last updated: 2026-03-14
 | `.gitignore` | done | N/A | |
 | `config.example.yaml` | done | N/A | |
 | `src/tiltometer/__init__.py` | done | N/A | |
-| `src/tiltometer/__main__.py` | done | N/A | Full pipeline wiring with CLI, graceful shutdown |
+| `src/tiltometer/__main__.py` | done | N/A | Full pipeline wiring + session lifecycle + transcription gating |
 | `src/tiltometer/config.py` | done | done | YAML source + env override + defaults |
 | `src/tiltometer/events.py` | done | done | Async pub/sub + concurrent variant + AUDIO_ACTIVITY event |
 | `tests/conftest.py` | done | N/A | event_bus + settings fixtures |
@@ -28,7 +28,7 @@ Last updated: 2026-03-14
 | `src/tiltometer/analysis/__init__.py` | done | N/A | Re-exports all analysis types |
 | `src/tiltometer/analysis/protocol.py` | done | done | SentimentAnalyzer, SentimentResult, EmotionScore |
 | `src/tiltometer/persistence/__init__.py` | done | N/A | Re-exports all persistence types |
-| `src/tiltometer/persistence/protocol.py` | done | done | SessionRepository |
+| `src/tiltometer/persistence/protocol.py` | done | done | SessionRepository + session lifecycle + query methods |
 | `src/tiltometer/influence/__init__.py` | done | done | InfluenceDimension protocol + re-exports |
 | `src/tiltometer/processing/__init__.py` | done | N/A | Re-exports normalizer, VAD, pipeline |
 | `src/tiltometer/api/__init__.py` | done | N/A | Re-exports create_app, schemas, ConnectionManager |
@@ -69,23 +69,24 @@ Last updated: 2026-03-14
 | File | Status | Tests | Notes |
 |---|---|---|---|
 | `src/tiltometer/influence/state.py` | done | done | SpeakerInfluenceState (EMA, history, consistency) |
-| `src/tiltometer/influence/engine.py` | done | done | InfluenceEngine (sentiment→influence events) |
+| `src/tiltometer/influence/engine.py` | done | done | InfluenceEngine + session_id passthrough + reset() |
 
 ## API Layer (Level 8)
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `src/tiltometer/api/schemas.py` | done | done | 7 Pydantic response models |
-| `src/tiltometer/api/websocket.py` | done | done | ConnectionManager + EventBus broadcasting + audio_activity |
-| `src/tiltometer/api/routes.py` | done | done | REST: health, session, speakers, timeline |
-| `src/tiltometer/api/app.py` | done | done | FastAPI factory + lifespan + static mount |
+| `src/tiltometer/api/schemas.py` | done | done | 14 Pydantic response models (+ SessionControlResponse) |
+| `src/tiltometer/api/websocket.py` | done | done | ConnectionManager + EventBus broadcasting + audio_activity + session events |
+| `src/tiltometer/api/routes.py` | done | done | REST: health, session, speakers, timeline, sessions, aggregations, start/stop |
+| `src/tiltometer/api/app.py` | done | done | FastAPI factory + lifespan + repo + session_state + influence_engine params |
 
 ## Dashboard (Level 9)
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `dashboard/index.html` | done | N/A | Audio panel, bg-grid, status/pulse indicators, SVG icons, empty states |
-| `dashboard/style.css` | done | N/A | Full visual overhaul: glass header, animations, audio meters, FLIP, reduced-motion |
+| `dashboard/index.html` | done | N/A | Live/Sessions tab nav, session browser panels, aggregation visualizations, session controls |
+| `dashboard/style.css` | done | N/A | Full visual overhaul + session browser styles, aggregation grid, tables |
+| `dashboard/sessions.js` | done | N/A | Session history browser, aggregation charts, tab switching |
 | `dashboard/app.js` | done | N/A | Keyed DOM reconciliation, FLIP leaderboard, data pulse, audio_activity handler |
 | `dashboard/charts.js` | done | N/A | In-place dataset reconciliation, gradient fills, animation config |
 | `dashboard/audio.js` | done | N/A | Canvas scrolling waveform + per-speaker level meters |
@@ -94,8 +95,9 @@ Last updated: 2026-03-14
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `src/tiltometer/persistence/null.py` | done | done | NullRepository (no-op default) |
-| `src/tiltometer/persistence/postgres.py` | done | done | PostgresRepository (asyncpg + JSONB) |
+| `src/tiltometer/persistence/null.py` | done | done | NullRepository (no-op default + session methods) |
+| `src/tiltometer/persistence/postgres.py` | done | done | PostgresRepository (asyncpg + JSONB + sessions table) |
+| `src/tiltometer/persistence/aggregations.py` | done | done | Word frequency, emotion distribution, speaker stats, influence summary |
 
 ## Integration (Level 10)
 

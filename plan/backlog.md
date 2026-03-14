@@ -4,12 +4,6 @@ Last updated: 2026-03-14
 
 ## Next Up
 
-### 1. Foundation Setup (Level 0)
-- **Files:** `.gitignore`, `pyproject.toml`, `config.example.yaml`, `src/tiltometer/__init__.py`, `__main__.py`, `config.py`, `events.py`, `tests/conftest.py`
-- **Dependency:** none
-- **Scope:** 1 conversation
-- **Notes:** Set up project skeleton, dev dependencies (mypy, ruff, pytest, pytest-asyncio, pytest-cov), tool config in pyproject.toml. Create `main` branch with initial commit.
-
 ### 2. All Protocol Files (Level 1)
 - **Files:** `sources/base.py`, `transcription/protocol.py`, `analysis/protocol.py`, `persistence/protocol.py`, `influence/__init__.py` (InfluenceDimension protocol), all `__init__.py` files
 - **Dependency:** Foundation (1)
@@ -66,4 +60,11 @@ Last updated: 2026-03-14
 
 ## Completed
 
-(Nothing yet)
+### 1. Foundation Setup (Level 0) — 2026-03-14
+- `.gitignore`, `pyproject.toml` (uv + hatchling), `config.example.yaml`
+- `config.py` (Pydantic Settings with YAML source, env override, 14 fields)
+- `events.py` (async pub/sub, 4 event types, sequential + concurrent publish)
+- `__init__.py`, `__main__.py` (stub), `tests/conftest.py`
+- 14 tests (6 config, 8 events), all passing
+- Claude hooks for ruff auto-format/lint on file edits
+- Quality gates: mypy strict, ruff, pytest all green

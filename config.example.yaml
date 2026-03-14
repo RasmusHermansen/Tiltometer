@@ -1,0 +1,33 @@
+# Tiltometer configuration
+# Copy to config.yaml and edit as needed.
+# All values can be overridden by environment variables with TILTOMETER_ prefix.
+
+# Audio source: "discord" or "microphone"
+audio_source: discord
+discord_token: ""
+
+# Transcription (faster-whisper)
+whisper_model_size: large-v3-turbo
+whisper_device: cuda
+whisper_compute_type: int8_float16
+
+# Sentiment analysis (HuggingFace)
+sentiment_model_name: SamLowe/roberta-base-go_emotions
+sentiment_device: cpu
+
+# Voice activity detection (Silero VAD)
+vad_min_silence_ms: 300
+vad_max_speech_s: 15.0
+vad_min_segment_s: 0.3
+
+# API server
+server_host: 0.0.0.0
+server_port: 8000
+
+# Persistence (PostgreSQL, optional)
+persistence_enabled: false
+database_url: ""
+
+# Influence engine
+influence_ema_alpha: 0.3
+influence_window_s: 60.0

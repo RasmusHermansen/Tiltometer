@@ -1,6 +1,6 @@
 # Implementation Status
 
-## Phase: Pre-Implementation
+## Phase: Foundation Complete
 
 Last updated: 2026-03-14
 
@@ -8,14 +8,14 @@ Last updated: 2026-03-14
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `pyproject.toml` | not started | N/A | |
-| `.gitignore` | not started | N/A | |
-| `config.example.yaml` | not started | N/A | |
-| `src/tiltometer/__init__.py` | not started | N/A | |
-| `src/tiltometer/__main__.py` | not started | N/A | |
-| `src/tiltometer/config.py` | not started | not started | |
-| `src/tiltometer/events.py` | not started | not started | |
-| `tests/conftest.py` | not started | N/A | |
+| `pyproject.toml` | done | N/A | uv, hatchling, all deps + dev extras |
+| `.gitignore` | done | N/A | |
+| `config.example.yaml` | done | N/A | |
+| `src/tiltometer/__init__.py` | done | N/A | |
+| `src/tiltometer/__main__.py` | done | N/A | Stub — wiring deferred to Level 10 |
+| `src/tiltometer/config.py` | done | done | YAML source + env override + defaults |
+| `src/tiltometer/events.py` | done | done | Async pub/sub + concurrent variant |
+| `tests/conftest.py` | done | N/A | event_bus + settings fixtures |
 
 ## Protocols (Level 1)
 

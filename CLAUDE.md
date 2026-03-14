@@ -20,7 +20,7 @@ See `plan/masterplan.md` for the full architecture document.
 
 ## Tech stack
 
-- **Language:** Python 3.11+
+- **Language:** Python 3.12+
 - **Audio source:** Protocol-based; Discord via Pycord (py-cord), local microphone via sounddevice
 - **STT:** faster-whisper (large-v3-turbo model, local GPU)
 - **Sentiment:** HuggingFace transformers (SamLowe/roberta-base-go_emotions, CPU)
@@ -52,9 +52,10 @@ Source code lives in `src/tiltometer/`. Key modules:
 
 ## Current state
 
-- **Phase:** Pre-Implementation (framework setup complete, no application code yet)
-- **Last conversation:** 2026-03-14 — established development management framework
-- **Next priority:** Foundation setup (backlog item 1) — .gitignore, pyproject.toml, config.py, events.py, __main__.py, tests/conftest.py
+- **Phase:** Foundation Complete
+- **Last conversation:** 2026-03-14 — implemented foundation (config.py, events.py, pyproject.toml, tests, Claude hooks)
+- **Next priority:** All Protocol Files (backlog item 2) — sources/base.py, transcription/protocol.py, analysis/protocol.py, persistence/protocol.py, influence protocols
+- **Tooling:** uv for environment management, ruff auto-runs via Claude PostToolUse hook
 
 ## Conversation startup protocol
 
@@ -65,6 +66,16 @@ At the start of every conversation, before writing any code:
 3. State explicitly: "This conversation implements [X]. Relevant masterplan sections: [N]. Dependencies [Y, Z] are complete."
 4. Spawn a Reconnaissance Agent to read relevant masterplan sections + existing protocols/code
 5. Only then begin implementation
+
+## Conversation end protocol
+
+Before concluding any conversation where code was written:
+
+1. Run all applicable quality gates (mypy, ruff, pytest)
+2. Update `plan/status.md` — mark completed files as `done`, in-progress as `in progress`
+3. Update `plan/backlog.md` — move completed items to the "Completed" section with date
+4. Commit all changes with a conventional commit message
+5. State: "Completed: [X]. Next conversation should pick up: [Y]."
 
 ## Agent workflow patterns
 

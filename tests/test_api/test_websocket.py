@@ -110,3 +110,33 @@ class TestConnectionManager:
         assert msg["data"]["speaker_id"] == "user1"
 
         manager.unsubscribe()
+
+    async def test_audio_activity_event_broadcast(
+        self, manager: ConnectionManager, event_bus: EventBus
+    ) -> None:
+        """Audio activity events are broadcast to connected clients."""
+        manager.subscribe()
+        ws = _mock_websocket()
+        await manager.connect(ws)
+
+        await event_bus.publish(
+            "audio.activity",
+            {
+                "speaker_id": "user1",
+                "rms_level": 0.42,
+                "is_speech": True,
+                "timestamp": 1000.0,
+            },
+        )
+
+        ws.send_text.assert_awaited_once()
+        import json
+
+        call_args = ws.send_text.call_args[0][0]
+        msg = json.loads(call_args)
+        assert msg["type"] == "audio_activity"
+        assert msg["data"]["speaker_id"] == "user1"
+        assert msg["data"]["rms_level"] == 0.42
+        assert msg["data"]["is_speech"] is True
+
+        manager.unsubscribe()

@@ -7,6 +7,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from tiltometer.events import (
+    AUDIO_ACTIVITY,
     INFLUENCE_UPDATED,
     SENTIMENT_ANALYZED,
     EventBus,
@@ -33,11 +34,13 @@ class ConnectionManager:
         """Subscribe to relevant events on the event bus."""
         self._event_bus.subscribe(SENTIMENT_ANALYZED, self._on_sentiment)
         self._event_bus.subscribe(INFLUENCE_UPDATED, self._on_influence)
+        self._event_bus.subscribe(AUDIO_ACTIVITY, self._on_audio_activity)
 
     def unsubscribe(self) -> None:
         """Unsubscribe from events."""
         self._event_bus.unsubscribe(SENTIMENT_ANALYZED, self._on_sentiment)
         self._event_bus.unsubscribe(INFLUENCE_UPDATED, self._on_influence)
+        self._event_bus.unsubscribe(AUDIO_ACTIVITY, self._on_audio_activity)
 
     async def connect(self, websocket: WebSocket) -> None:
         """Accept and register a WebSocket connection.
@@ -82,6 +85,10 @@ class ConnectionManager:
     async def _on_influence(self, data: dict[str, Any]) -> None:
         """Handle influence.updated events."""
         await self.broadcast({"type": "influence", "data": data})
+
+    async def _on_audio_activity(self, data: dict[str, Any]) -> None:
+        """Handle audio.activity events."""
+        await self.broadcast({"type": "audio_activity", "data": data})
 
     @property
     def connection_count(self) -> int:

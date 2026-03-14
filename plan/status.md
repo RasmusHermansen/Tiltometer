@@ -14,7 +14,7 @@ Last updated: 2026-03-14
 | `src/tiltometer/__init__.py` | done | N/A | |
 | `src/tiltometer/__main__.py` | done | N/A | Full pipeline wiring with CLI, graceful shutdown |
 | `src/tiltometer/config.py` | done | done | YAML source + env override + defaults |
-| `src/tiltometer/events.py` | done | done | Async pub/sub + concurrent variant |
+| `src/tiltometer/events.py` | done | done | Async pub/sub + concurrent variant + AUDIO_ACTIVITY event |
 | `tests/conftest.py` | done | N/A | event_bus + settings fixtures |
 
 ## Protocols (Level 1)
@@ -40,14 +40,15 @@ Last updated: 2026-03-14
 |---|---|---|---|
 | `src/tiltometer/sources/discord.py` | done | done | DiscordAudioSource + DiscordAudioStream + janus queues |
 | `src/tiltometer/sources/file.py` | done | done | FileAudioSource + FileAudioStream for testing/replay |
+| `src/tiltometer/sources/microphone.py` | done | done | MicrophoneAudioSource + MicrophoneAudioStream + sounddevice |
 
 ## Audio Processing (Levels 3-4)
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
 | `src/tiltometer/processing/normalizer.py` | done | done | stereo→mono, resample via soxr, int16→float32 |
-| `src/tiltometer/processing/vad.py` | done | done | Silero VAD wrapper, state machine |
-| `src/tiltometer/processing/pipeline.py` | done | done | Source → normalize → VAD → speech segments |
+| `src/tiltometer/processing/vad.py` | done | done | Silero VAD wrapper, state machine, public is_speaking property |
+| `src/tiltometer/processing/pipeline.py` | done | done | Source → normalize → VAD → speech segments + audio activity callback |
 
 ## Transcription (Level 5)
 
@@ -75,7 +76,7 @@ Last updated: 2026-03-14
 | File | Status | Tests | Notes |
 |---|---|---|---|
 | `src/tiltometer/api/schemas.py` | done | done | 7 Pydantic response models |
-| `src/tiltometer/api/websocket.py` | done | done | ConnectionManager + EventBus broadcasting |
+| `src/tiltometer/api/websocket.py` | done | done | ConnectionManager + EventBus broadcasting + audio_activity |
 | `src/tiltometer/api/routes.py` | done | done | REST: health, session, speakers, timeline |
 | `src/tiltometer/api/app.py` | done | done | FastAPI factory + lifespan + static mount |
 
@@ -83,10 +84,11 @@ Last updated: 2026-03-14
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `dashboard/index.html` | done | N/A | Dark-themed 4-panel layout |
-| `dashboard/style.css` | done | N/A | Responsive CSS Grid |
-| `dashboard/app.js` | done | N/A | WebSocket client + DOM updates |
-| `dashboard/charts.js` | done | N/A | Chart.js radar + timeline |
+| `dashboard/index.html` | done | N/A | Audio panel, bg-grid, status/pulse indicators, SVG icons, empty states |
+| `dashboard/style.css` | done | N/A | Full visual overhaul: glass header, animations, audio meters, FLIP, reduced-motion |
+| `dashboard/app.js` | done | N/A | Keyed DOM reconciliation, FLIP leaderboard, data pulse, audio_activity handler |
+| `dashboard/charts.js` | done | N/A | In-place dataset reconciliation, gradient fills, animation config |
+| `dashboard/audio.js` | done | N/A | Canvas scrolling waveform + per-speaker level meters |
 
 ## Persistence (Level 9)
 

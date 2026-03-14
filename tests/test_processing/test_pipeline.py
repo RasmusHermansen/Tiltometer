@@ -160,6 +160,40 @@ class TestAudioPipeline:
         # reset should still be called to clean up VAD state
         mock_reset.assert_called_once()
 
+    async def test_audio_activity_callback_called(self) -> None:
+        """on_audio_activity callback is invoked per chunk with correct data."""
+        chunks = [_make_chunk(timestamp=i * 0.1) for i in range(3)]
+        source = _make_mock_source(chunks)
+        settings = TiltometerSettings()
+
+        activity_events: list[dict[str, object]] = []
+
+        async def on_activity(data: dict[str, object]) -> None:
+            activity_events.append(data)
+
+        pipeline = AudioPipeline(source, settings, on_audio_activity=on_activity)
+
+        with (
+            patch.object(pipeline._vad, "feed", return_value=[]),
+            patch.object(pipeline._vad, "flush", return_value=[]),
+            patch.object(pipeline._vad, "reset"),
+        ):
+            # Patch is_speaking property on the instance's VAD
+            type(pipeline._vad).is_speaking = property(lambda self: True)
+            pipeline._running = True
+            async for _ in pipeline.run():
+                pass
+
+        assert len(activity_events) == 3
+        for evt in activity_events:
+            assert "rms_level" in evt
+            assert "is_speech" in evt
+            assert "speaker_id" in evt
+            assert "timestamp" in evt
+            assert evt["speaker_id"] == "user1"
+            assert evt["is_speech"] is True
+            assert isinstance(evt["rms_level"], float)
+
     async def test_pipeline_normalizes_chunks(self) -> None:
         """Pipeline applies normalization to each chunk."""
         # Create a 48kHz chunk that needs resampling

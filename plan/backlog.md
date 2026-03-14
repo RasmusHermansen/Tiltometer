@@ -8,6 +8,11 @@ Last updated: 2026-03-14
 
 ## Completed
 
+### Dashboard Polish & Audio Stream Visualization — 2026-03-14
+- Backend: added AUDIO_ACTIVITY event, public `is_speaking` VAD property, audio activity callback in pipeline, websocket handler, wired in __main__.py
+- Frontend: complete visual overhaul — glass header, animated dot-grid, scrolling canvas waveform, per-speaker level meters, keyed DOM reconciliation (no more innerHTML rebuilds), FLIP leaderboard animations, data pulse indicator, empty states with equalizer bars, in-place Chart.js dataset reconciliation with gradient fills, prefers-reduced-motion support
+- 2 new tests (pipeline callback, websocket broadcast), 220 total tests, mypy strict, ruff clean
+
 ### 10. Integration & Polish (Level 10) — 2026-03-14
 - `__main__.py` fully wired: CLI args (--file, --speaker-id), source selection, pipeline→worker→sentiment→influence→persistence chain, uvicorn server, graceful shutdown
 - 5 end-to-end integration tests (real EventBus/Pipeline/VAD state machine/Worker/InfluenceEngine, mocked ML)

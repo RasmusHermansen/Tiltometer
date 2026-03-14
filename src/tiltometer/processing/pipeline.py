@@ -6,15 +6,16 @@ single async pipeline that yields complete speech segments with metadata.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import time
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from tiltometer.processing.normalizer import normalize_chunk
 from tiltometer.processing.vad import SileroVAD
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
-
-    import numpy as np
+    from collections.abc import AsyncIterator, Awaitable, Callable
 
     from tiltometer.config import TiltometerSettings
     from tiltometer.sources.base import AudioChunkMeta, AudioSource
@@ -29,13 +30,22 @@ class AudioPipeline:
     Args:
         source: Audio source providing streams of audio chunks.
         settings: Application settings for VAD configuration.
+        on_audio_activity: Optional async callback invoked per chunk with
+            audio activity data (rms_level, is_speech, speaker_id, timestamp).
     """
 
-    def __init__(self, source: AudioSource, settings: TiltometerSettings) -> None:
+    def __init__(
+        self,
+        source: AudioSource,
+        settings: TiltometerSettings,
+        *,
+        on_audio_activity: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+    ) -> None:
         self._source = source
         self._normalizer = normalize_chunk
         self._vad = SileroVAD(settings)
         self._running = False
+        self._on_audio_activity = on_audio_activity
 
     async def start(self) -> None:
         """Initialize VAD model and connect to audio source."""
@@ -70,6 +80,16 @@ class AudioPipeline:
                 stream_meta = meta
                 normalized = self._normalizer(chunk)
                 segments = self._vad.feed(normalized.data, normalized.sample_rate)
+                if self._on_audio_activity is not None:
+                    rms = float(np.sqrt(np.mean(normalized.data**2)))
+                    await self._on_audio_activity(
+                        {
+                            "speaker_id": meta.speaker_id or "unknown",
+                            "rms_level": rms,
+                            "is_speech": self._vad.is_speaking,
+                            "timestamp": time.time(),
+                        }
+                    )
                 for segment in segments:
                     yield segment, meta
             # Flush remaining speech at end of stream

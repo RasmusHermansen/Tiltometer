@@ -13,6 +13,7 @@ SENTIMENT_ANALYZED = "sentiment.analyzed"
 INFLUENCE_UPDATED = "influence.updated"
 SESSION_STARTED = "session.started"
 SESSION_STOPPED = "session.stopped"
+AUDIO_ACTIVITY = "audio.activity"
 
 type EventCallback = Callable[[dict[str, Any]], Coroutine[Any, Any, None]]
 

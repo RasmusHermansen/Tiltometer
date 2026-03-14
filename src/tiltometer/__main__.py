@@ -16,6 +16,7 @@ from tiltometer.analysis.huggingface import HuggingFaceAnalyzer
 from tiltometer.api.app import create_app
 from tiltometer.config import load_settings
 from tiltometer.events import (
+    AUDIO_ACTIVITY,
     INFLUENCE_UPDATED,
     SENTIMENT_ANALYZED,
     SESSION_STARTED,
@@ -28,6 +29,7 @@ from tiltometer.persistence.postgres import PostgresRepository
 from tiltometer.processing.pipeline import AudioPipeline
 from tiltometer.sources.discord import DiscordAudioSource
 from tiltometer.sources.file import FileAudioSource
+from tiltometer.sources.microphone import MicrophoneAudioSource
 from tiltometer.transcription.faster_whisper import FasterWhisperEngine
 from tiltometer.transcription.worker import TranscriptionWorker
 
@@ -81,7 +83,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def _create_audio_source(
     settings: TiltometerSettings, args: argparse.Namespace
-) -> FileAudioSource | DiscordAudioSource:
+) -> FileAudioSource | DiscordAudioSource | MicrophoneAudioSource:
     """Select and create the audio source based on settings and CLI args.
 
     Args:
@@ -99,6 +101,12 @@ def _create_audio_source(
 
     if settings.audio_source == "discord":
         return DiscordAudioSource(settings)
+
+    if settings.audio_source == "microphone":
+        return MicrophoneAudioSource(
+            device=settings.microphone_device,
+            speaker_id=args.speaker_id,
+        )
 
     if settings.audio_source == "file":
         msg = (
@@ -194,7 +202,15 @@ async def _async_main(settings: TiltometerSettings, args: argparse.Namespace) ->
     # appear dynamically as users join voice. This means the pipeline processes
     # only streams that exist at call time.
     # TODO: Support dynamic stream discovery for Discord voice channels.
-    pipeline = AudioPipeline(source, settings)  # type: ignore[arg-type]
+
+    async def on_audio_activity(data: dict[str, Any]) -> None:
+        await event_bus.publish(AUDIO_ACTIVITY, data)
+
+    pipeline = AudioPipeline(
+        source,  # type: ignore[arg-type]
+        settings,
+        on_audio_activity=on_audio_activity,
+    )
 
     # 4. ML models
     engine = FasterWhisperEngine(settings)

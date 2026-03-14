@@ -1,14 +1,15 @@
-// Tiltometer Charts — Chart.js wrappers
+// Tiltometer Charts — Chart.js wrappers with animation and polish
 (function() {
     'use strict';
 
     var EMOTIONS = ['joy', 'happiness', 'positivity', 'hope', 'negativity', 'fear', 'anger', 'sadness'];
-    var COLORS = ['#40c057', '#69db7c', '#a9e34b', '#ffd43b', '#ff8787', '#e599f7', '#f03e3e', '#748ffc'];
+    var COLORS = ['#3fb950', '#58a6ff', '#a371f7', '#d29922', '#f85149', '#bc8cff', '#ff7b72', '#79c0ff'];
     var MAX_TIMELINE = 100;
 
     var radarChart = null;
     var timelineChart = null;
     var timelineData = {};
+    var gradientCache = {};
 
     function initRadarChart() {
         var ctx = document.getElementById('radar-chart');
@@ -21,18 +22,30 @@
             },
             options: {
                 responsive: true,
+                animation: { duration: 800, easing: 'easeInOutQuart' },
                 scales: {
                     r: {
                         beginAtZero: true,
                         max: 1,
                         ticks: { display: false },
-                        grid: { color: '#30363d' },
-                        pointLabels: { color: '#8b949e', font: { size: 11 } }
+                        grid: { color: 'rgba(30, 42, 58, 0.8)' },
+                        angleLines: { color: 'rgba(30, 42, 58, 0.5)' },
+                        pointLabels: { color: '#8899aa', font: { size: 11 } }
                     }
                 },
-                plugins: { legend: { labels: { color: '#e1e4e8' } } }
+                plugins: { legend: { labels: { color: '#e1e8f0' } } }
             }
         });
+    }
+
+    function createGradient(ctx2d, color) {
+        var key = color + '_' + ctx2d.canvas.height;
+        if (gradientCache[key]) return gradientCache[key];
+        var g = ctx2d.createLinearGradient(0, 0, 0, ctx2d.canvas.height);
+        g.addColorStop(0, color + '40');
+        g.addColorStop(1, color + '05');
+        gradientCache[key] = g;
+        return g;
     }
 
     function initTimelineChart() {
@@ -43,42 +56,75 @@
             data: { datasets: [] },
             options: {
                 responsive: true,
+                animation: { duration: 800, easing: 'easeInOutQuart' },
                 scales: {
                     x: {
                         type: 'linear',
-                        title: { display: true, text: 'Time', color: '#8b949e' },
-                        ticks: { color: '#8b949e' },
-                        grid: { color: '#21262d' }
+                        title: { display: true, text: 'Time', color: '#8899aa' },
+                        ticks: { color: '#8899aa' },
+                        grid: { color: 'rgba(30, 42, 58, 0.5)' }
                     },
                     y: {
                         min: -1,
                         max: 1,
-                        title: { display: true, text: 'Valence', color: '#8b949e' },
-                        ticks: { color: '#8b949e' },
-                        grid: { color: '#21262d' }
+                        title: { display: true, text: 'Valence', color: '#8899aa' },
+                        ticks: { color: '#8899aa' },
+                        grid: {
+                            color: function(context) {
+                                if (context.tick && context.tick.value === 0) return 'rgba(88, 166, 255, 0.3)';
+                                return 'rgba(30, 42, 58, 0.5)';
+                            }
+                        }
                     }
                 },
-                plugins: { legend: { labels: { color: '#e1e4e8' } } }
+                plugins: { legend: { labels: { color: '#e1e8f0' } } }
             }
         });
+
+        // Invalidate gradient cache on resize
+        var ro = new ResizeObserver(function() { gradientCache = {}; });
+        ro.observe(ctx);
     }
 
     window.updateRadarChart = function(speakers) {
         if (!radarChart) return;
         var entries = Object.entries(speakers);
-        radarChart.data.datasets = entries.map(function(entry, i) {
+        var existingLabels = radarChart.data.datasets.map(function(d) { return d.label; });
+
+        // Reconcile datasets in place
+        var newLabels = entries.map(function(e) { return e[0]; });
+
+        // Remove datasets no longer present
+        for (var i = radarChart.data.datasets.length - 1; i >= 0; i--) {
+            if (newLabels.indexOf(radarChart.data.datasets[i].label) === -1) {
+                radarChart.data.datasets.splice(i, 1);
+            }
+        }
+
+        // Update or add datasets
+        entries.forEach(function(entry, idx) {
             var id = entry[0];
             var data = entry[1];
             var scores = EMOTIONS.map(function(e) {
                 var em = (data.emotions || []).find(function(x) { return x.emotion === e; });
                 return em ? em.score : 0;
             });
-            return {
-                label: id,
-                data: scores,
-                borderColor: COLORS[i % COLORS.length],
-                backgroundColor: COLORS[i % COLORS.length] + '33'
-            };
+            var color = COLORS[idx % COLORS.length];
+
+            var existing = radarChart.data.datasets.find(function(d) { return d.label === id; });
+            if (existing) {
+                existing.data = scores;
+            } else {
+                radarChart.data.datasets.push({
+                    label: id,
+                    data: scores,
+                    borderColor: color,
+                    backgroundColor: color + '22',
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    pointHoverRadius: 6
+                });
+            }
         });
         radarChart.update();
     };
@@ -90,14 +136,40 @@
         if (timelineData[speakerId].length > MAX_TIMELINE) timelineData[speakerId].shift();
 
         var ids = Object.keys(timelineData);
-        timelineChart.data.datasets = ids.map(function(id, i) {
-            return {
-                label: id,
-                data: timelineData[id],
-                borderColor: COLORS[i % COLORS.length],
-                tension: 0.3,
-                pointRadius: 2
-            };
+        var existingLabels = timelineChart.data.datasets.map(function(d) { return d.label; });
+
+        // Remove datasets no longer present
+        for (var i = timelineChart.data.datasets.length - 1; i >= 0; i--) {
+            if (ids.indexOf(timelineChart.data.datasets[i].label) === -1) {
+                timelineChart.data.datasets.splice(i, 1);
+            }
+        }
+
+        // Update or add datasets
+        ids.forEach(function(id, idx) {
+            var color = COLORS[idx % COLORS.length];
+            var points = timelineData[id];
+            var pointRadii = points.map(function(_, pi) {
+                return pi === points.length - 1 ? 5 : 2;
+            });
+
+            var existing = timelineChart.data.datasets.find(function(d) { return d.label === id; });
+            if (existing) {
+                existing.data = points;
+                existing.pointRadius = pointRadii;
+            } else {
+                var ctx2d = timelineChart.ctx;
+                timelineChart.data.datasets.push({
+                    label: id,
+                    data: points,
+                    borderColor: color,
+                    backgroundColor: ctx2d ? createGradient(ctx2d, color) : color + '20',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: pointRadii,
+                    borderWidth: 2
+                });
+            }
         });
         timelineChart.update();
     };

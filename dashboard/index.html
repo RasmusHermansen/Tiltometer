@@ -8,33 +8,86 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 </head>
 <body>
+    <div class="bg-grid"></div>
+
     <header>
         <h1>Tiltometer</h1>
-        <div id="status" class="status disconnected">Disconnected</div>
+        <div class="header-right">
+            <div id="data-pulse">
+                <span class="pulse-dot"></span>
+                <span class="pulse-label">No data</span>
+            </div>
+            <div id="status" class="status disconnected">
+                <span class="status-dot"></span>
+                <span class="status-text">Disconnected</span>
+            </div>
+        </div>
     </header>
 
     <main>
+        <section id="audio-panel" class="panel">
+            <h2>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                Audio Activity
+            </h2>
+            <div class="audio-canvas-container">
+                <canvas id="audio-canvas"></canvas>
+            </div>
+            <div id="speaker-levels"></div>
+        </section>
+
         <section id="speakers" class="panel">
-            <h2>Speakers</h2>
-            <div id="speaker-list"></div>
+            <h2>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Speakers
+            </h2>
+            <div id="speaker-list">
+                <div class="empty-state">
+                    <div class="eq-bars">
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                    </div>
+                    <span>Waiting for speech&hellip;</span>
+                </div>
+            </div>
         </section>
 
         <section id="emotions" class="panel">
-            <h2>Emotion Radar</h2>
+            <h2>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                Emotion Radar
+            </h2>
             <canvas id="radar-chart"></canvas>
         </section>
 
         <section id="timeline-section" class="panel">
-            <h2>Valence Timeline</h2>
+            <h2>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                Valence Timeline
+            </h2>
             <canvas id="timeline-chart"></canvas>
         </section>
 
         <section id="influence" class="panel">
-            <h2>Influence Leaderboard</h2>
-            <div id="leaderboard"></div>
+            <h2>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                Influence Leaderboard
+            </h2>
+            <div id="leaderboard">
+                <div class="empty-state">
+                    <div class="eq-bars">
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                    </div>
+                    <span>Waiting for data&hellip;</span>
+                </div>
+            </div>
         </section>
     </main>
 
+    <script src="/audio.js"></script>
     <script src="/app.js"></script>
     <script src="/charts.js"></script>
 </body>

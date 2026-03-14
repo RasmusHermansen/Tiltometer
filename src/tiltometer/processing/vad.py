@@ -44,6 +44,11 @@ class SileroVAD:
         self._sample_rate: int = SAMPLE_RATE
         self._pending_samples: np.ndarray = np.array([], dtype=np.float32)
 
+    @property
+    def is_speaking(self) -> bool:
+        """Whether the VAD is currently in a speech segment."""
+        return self._is_speaking
+
     def initialize(self) -> None:
         """Load the Silero VAD model.
 

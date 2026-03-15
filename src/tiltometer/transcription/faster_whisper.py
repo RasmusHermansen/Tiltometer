@@ -129,6 +129,39 @@ class FasterWhisperEngine:
         # Materialize segments (generator)
         segment_list = await loop.run_in_executor(None, list, segments)
 
+        # Language validation filter
+        detected_lang = getattr(info, "language", None)
+        lang_prob = getattr(info, "language_probability", 1.0)
+
+        if self._language is not None and detected_lang != self._language:
+            logger.debug(
+                "Filtered: forced language %s but detected %s (prob=%.2f)",
+                self._language,
+                detected_lang,
+                lang_prob,
+            )
+            return TranscriptionResult(
+                text="",
+                language=detected_lang or "",
+                duration_s=chunk.shape[0] / sample_rate,
+                words=None,
+                confidence=0.0,
+            )
+
+        if self._language is None and lang_prob < 0.5:
+            logger.debug(
+                "Filtered: auto-detect confidence too low (language=%s, prob=%.2f)",
+                detected_lang,
+                lang_prob,
+            )
+            return TranscriptionResult(
+                text="",
+                language=detected_lang or "",
+                duration_s=chunk.shape[0] / sample_rate,
+                words=None,
+                confidence=0.0,
+            )
+
         # Post-processing: filter low-quality segments
         filtered_segments = []
         for seg in segment_list:

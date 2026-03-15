@@ -179,6 +179,11 @@ class PipelineConfigResponse(BaseModel):
     whisper_device: str
     whisper_compute_type: str
     whisper_language: str | None = None
+    whisper_beam_size: int = 5
+    whisper_initial_prompt: str | None = None
+    whisper_condition_on_previous_text: bool = True
+    whisper_word_timestamps: bool = True
+    whisper_repetition_penalty: float = 1.2
     sentiment_model_name: str
     sentiment_device: str
 
@@ -192,5 +197,10 @@ class PipelineConfigUpdate(BaseModel):
     whisper_device: str | None = None
     whisper_compute_type: str | None = None
     whisper_language: str | None = None
+    whisper_beam_size: int | None = None
+    whisper_initial_prompt: str | None = None
+    whisper_condition_on_previous_text: bool | None = None
+    whisper_word_timestamps: bool | None = None
+    whisper_repetition_penalty: float | None = None
     sentiment_model_name: str | None = None
     sentiment_device: str | None = None

@@ -99,6 +99,12 @@
         setSelectValue('ctl-whisper-model', cfg.whisper_model_size);
         setSelectValue('ctl-whisper-device', cfg.whisper_device);
         setSelectValue('ctl-whisper-compute', cfg.whisper_compute_type);
+        setInputValue('ctl-whisper-language', cfg.whisper_language || '');
+        setInputValue('ctl-whisper-beam-size', cfg.whisper_beam_size);
+        setInputValue('ctl-whisper-initial-prompt', cfg.whisper_initial_prompt || '');
+        setCheckboxValue('ctl-whisper-condition', cfg.whisper_condition_on_previous_text);
+        setCheckboxValue('ctl-whisper-word-ts', cfg.whisper_word_timestamps);
+        setInputValue('ctl-whisper-rep-penalty', cfg.whisper_repetition_penalty);
         setSelectValue('ctl-sentiment-model', cfg.sentiment_model_name);
         toggleMicDeviceRow();
     }
@@ -106,6 +112,16 @@
     function setSelectValue(id, val) {
         var sel = document.getElementById(id);
         if (sel && val != null) sel.value = val;
+    }
+
+    function setInputValue(id, val) {
+        var el = document.getElementById(id);
+        if (el && val != null) el.value = val;
+    }
+
+    function setCheckboxValue(id, val) {
+        var el = document.getElementById(id);
+        if (el) el.checked = !!val;
     }
 
     function toggleMicDeviceRow() {
@@ -130,6 +146,18 @@
         if (wd) cfg.whisper_device = wd.value;
         var wc = document.getElementById('ctl-whisper-compute');
         if (wc) cfg.whisper_compute_type = wc.value;
+        var wl = document.getElementById('ctl-whisper-language');
+        if (wl) cfg.whisper_language = wl.value.trim() || null;
+        var wb = document.getElementById('ctl-whisper-beam-size');
+        if (wb && wb.value) cfg.whisper_beam_size = parseInt(wb.value, 10);
+        var wp = document.getElementById('ctl-whisper-initial-prompt');
+        if (wp) cfg.whisper_initial_prompt = wp.value.trim() || null;
+        var wcond = document.getElementById('ctl-whisper-condition');
+        if (wcond) cfg.whisper_condition_on_previous_text = wcond.checked;
+        var wwt = document.getElementById('ctl-whisper-word-ts');
+        if (wwt) cfg.whisper_word_timestamps = wwt.checked;
+        var wrp = document.getElementById('ctl-whisper-rep-penalty');
+        if (wrp && wrp.value) cfg.whisper_repetition_penalty = parseFloat(wrp.value);
         var sm = document.getElementById('ctl-sentiment-model');
         if (sm) cfg.sentiment_model_name = sm.value;
         return cfg;
@@ -233,6 +261,10 @@
         var selects = document.querySelectorAll('#ctl-form select');
         for (var i = 0; i < selects.length; i++) {
             selects[i].disabled = disabled;
+        }
+        var inputs = document.querySelectorAll('#ctl-form input');
+        for (var i = 0; i < inputs.length; i++) {
+            inputs[i].disabled = disabled;
         }
     }
 

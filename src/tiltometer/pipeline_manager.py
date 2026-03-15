@@ -539,6 +539,13 @@ class PipelineManager:
             "whisper_device": self._settings.whisper_device,
             "whisper_compute_type": self._settings.whisper_compute_type,
             "whisper_language": self._settings.whisper_language,
+            "whisper_beam_size": self._settings.whisper_beam_size,
+            "whisper_initial_prompt": self._settings.whisper_initial_prompt,
+            "whisper_condition_on_previous_text": (
+                self._settings.whisper_condition_on_previous_text
+            ),
+            "whisper_word_timestamps": self._settings.whisper_word_timestamps,
+            "whisper_repetition_penalty": self._settings.whisper_repetition_penalty,
             "sentiment_model_name": self._settings.sentiment_model_name,
             "sentiment_device": self._settings.sentiment_device,
             "ser_enabled": self._settings.ser_enabled,

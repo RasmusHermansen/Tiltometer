@@ -10,6 +10,13 @@ Last updated: 2026-03-15
 
 ## Completed
 
+### Dashboard Whisper Tuning + Language Filter — 2026-03-15
+- Deleted stale `config.yaml` (overrode defaults with wrong values, lacked new fields)
+- Added 5 whisper tuning fields to API schemas (`PipelineConfigResponse`/`PipelineConfigUpdate`) and `get_config()`
+- Dashboard control panel: language input, beam size, initial prompt, condition-on-previous checkbox, word timestamps checkbox, repetition penalty
+- Language validation filter in `faster_whisper.py`: forced language mismatch → empty, auto-detect low confidence (<0.5) → empty
+- 4 new tests (language match/mismatch, auto-detect high/low confidence), 402 total passing, mypy strict, ruff clean
+
 ### Speech Emotion Recognition (SER) + Text/Audio Fusion — 2026-03-15
 - `AudioEmotionAnalyzer` protocol + `AudioEmotionResult`/`AudioEmotionScore` data types (ADR-001 Protocol pattern)
 - `Wav2Vec2EmotionAnalyzer` — wav2vec2-XLSR SER model via HuggingFace `audio-classification` pipeline, CPU inference via `run_in_executor`

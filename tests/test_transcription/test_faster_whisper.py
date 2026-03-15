@@ -39,6 +39,7 @@ class FakeTranscribeInfo:
     """Minimal transcription info matching faster-whisper's interface."""
 
     language: str
+    language_probability: float = 1.0
 
 
 @pytest.fixture
@@ -64,12 +65,17 @@ def audio_chunk() -> np.ndarray:
 
 
 def _make_engine_with_model(
-    settings: TiltometerSettings, fake_segments: list[FakeSegment], language: str = "en"
+    settings: TiltometerSettings,
+    fake_segments: list[FakeSegment],
+    language: str = "en",
+    language_probability: float = 1.0,
 ) -> tuple[FasterWhisperEngine, MagicMock]:
     """Create an engine with a pre-configured mock model."""
     engine = FasterWhisperEngine(settings)
     mock_model = MagicMock()
-    fake_info = FakeTranscribeInfo(language=language)
+    fake_info = FakeTranscribeInfo(
+        language=language, language_probability=language_probability
+    )
     mock_model.transcribe.return_value = (iter(fake_segments), fake_info)
     engine._model = mock_model
     engine._ready = True
@@ -520,3 +526,92 @@ class TestPostProcessingFilters:
         result = await engine.transcribe(audio_chunk)
 
         assert result.text == "first good second good"
+
+
+class TestLanguageValidationFilter:
+    """Tests for language validation filter."""
+
+    async def test_forced_language_matches(self, audio_chunk: np.ndarray) -> None:
+        """When forced language matches detected language, result passes."""
+        settings = TiltometerSettings(
+            whisper_model_size="tiny",
+            whisper_device="cpu",
+            whisper_compute_type="int8",
+            whisper_language="da",
+        )
+        engine, _ = _make_engine_with_model(
+            settings,
+            [FakeSegment(text=" hej verden", avg_logprob=-0.2)],
+            language="da",
+            language_probability=0.95,
+        )
+
+        result = await engine.transcribe(audio_chunk)
+
+        assert result.text == "hej verden"
+        assert result.language == "da"
+
+    async def test_forced_language_mismatch_filtered(
+        self, audio_chunk: np.ndarray
+    ) -> None:
+        """When forced language differs from detected, result is empty."""
+        settings = TiltometerSettings(
+            whisper_model_size="tiny",
+            whisper_device="cpu",
+            whisper_compute_type="int8",
+            whisper_language="da",
+        )
+        engine, _ = _make_engine_with_model(
+            settings,
+            [FakeSegment(text=" hello world", avg_logprob=-0.2)],
+            language="en",
+            language_probability=0.9,
+        )
+
+        result = await engine.transcribe(audio_chunk)
+
+        assert result.text == ""
+        assert result.confidence == 0.0
+
+    async def test_auto_detect_high_confidence_passes(
+        self, audio_chunk: np.ndarray
+    ) -> None:
+        """Auto-detect with high probability passes through."""
+        settings = TiltometerSettings(
+            whisper_model_size="tiny",
+            whisper_device="cpu",
+            whisper_compute_type="int8",
+            whisper_language=None,
+        )
+        engine, _ = _make_engine_with_model(
+            settings,
+            [FakeSegment(text=" hello world", avg_logprob=-0.2)],
+            language="en",
+            language_probability=0.85,
+        )
+
+        result = await engine.transcribe(audio_chunk)
+
+        assert result.text == "hello world"
+
+    async def test_auto_detect_low_confidence_filtered(
+        self, audio_chunk: np.ndarray
+    ) -> None:
+        """Auto-detect with low probability is filtered to empty."""
+        settings = TiltometerSettings(
+            whisper_model_size="tiny",
+            whisper_device="cpu",
+            whisper_compute_type="int8",
+            whisper_language=None,
+        )
+        engine, _ = _make_engine_with_model(
+            settings,
+            [FakeSegment(text=" mumble", avg_logprob=-0.2)],
+            language="en",
+            language_probability=0.3,
+        )
+
+        result = await engine.transcribe(audio_chunk)
+
+        assert result.text == ""
+        assert result.confidence == 0.0

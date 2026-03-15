@@ -17,7 +17,6 @@ import pytest
 if TYPE_CHECKING:
     from pathlib import Path
 
-from tiltometer.pipeline_manager import _subscribe_persistence
 from tiltometer.analysis.protocol import EmotionScore, SentimentResult
 from tiltometer.config import TiltometerSettings
 from tiltometer.events import (
@@ -29,6 +28,7 @@ from tiltometer.events import (
 )
 from tiltometer.influence.engine import InfluenceEngine
 from tiltometer.persistence.null import NullRepository
+from tiltometer.pipeline_manager import _subscribe_persistence
 from tiltometer.processing.pipeline import AudioPipeline
 from tiltometer.sources.file import FileAudioSource
 from tiltometer.transcription.protocol import TranscriptionResult
@@ -144,7 +144,7 @@ class TestFullPipelineE2E:
         captured: list[dict[str, Any]] = []
         event_bus.subscribe(SENTIMENT_ANALYZED, lambda d: captured.append(d))
 
-        async def on_transcription(result: Any, meta: Any) -> None:
+        async def on_transcription(result: Any, meta: Any, audio: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.pipeline_manager import _build_sentiment_payload
 
@@ -183,7 +183,7 @@ class TestFullPipelineE2E:
         influence = InfluenceEngine(event_bus, settings)
         influence.subscribe()
 
-        async def on_transcription(result: Any, meta: Any) -> None:
+        async def on_transcription(result: Any, meta: Any, audio: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.pipeline_manager import _build_sentiment_payload
 
@@ -221,7 +221,7 @@ class TestFullPipelineE2E:
         captured: list[dict[str, Any]] = []
         event_bus.subscribe(SENTIMENT_ANALYZED, lambda d: captured.append(d))
 
-        async def on_transcription(result: Any, meta: Any) -> None:
+        async def on_transcription(result: Any, meta: Any, audio: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.pipeline_manager import _build_sentiment_payload
 

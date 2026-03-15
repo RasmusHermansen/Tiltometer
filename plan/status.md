@@ -1,6 +1,6 @@
 # Implementation Status
 
-## Phase: Pipeline Health Monitoring + Session/Pipeline Unification
+## Phase: Speech Emotion Recognition (SER) + Text/Audio Fusion
 
 Last updated: 2026-03-15
 
@@ -64,6 +64,10 @@ Last updated: 2026-03-15
 |---|---|---|---|
 | `src/tiltometer/analysis/emotion_mapping.py` | done | done | 28 GoEmotions → 8 targets + valence/arousal |
 | `src/tiltometer/analysis/huggingface.py` | done | done | HuggingFaceAnalyzer (GoEmotions) |
+| `src/tiltometer/analysis/ser_protocol.py` | done | done | AudioEmotionAnalyzer protocol + AudioEmotionResult/Score types |
+| `src/tiltometer/analysis/ser_emotion_mapping.py` | done | done | 8 SER labels → 8 target emotions mapping |
+| `src/tiltometer/analysis/ser_wav2vec2.py` | done | done | Wav2Vec2EmotionAnalyzer (wav2vec2-XLSR SER) |
+| `src/tiltometer/analysis/fused_analyzer.py` | done | done | FusedAnalyzer: concurrent text+audio with alpha blending |
 
 ## Influence (Level 7)
 

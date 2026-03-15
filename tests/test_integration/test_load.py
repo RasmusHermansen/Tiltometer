@@ -115,7 +115,7 @@ class TestConcurrentLoad:
         captured: list[dict[str, Any]] = []
         event_bus.subscribe(SENTIMENT_ANALYZED, lambda d: captured.append(d))
 
-        async def on_transcription(result: Any, meta: Any) -> None:
+        async def on_transcription(result: Any, meta: Any, audio: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.pipeline_manager import _build_sentiment_payload
 
@@ -152,7 +152,7 @@ class TestConcurrentLoad:
         mock_analyzer = _make_mock_analyzer()
         event_bus = EventBus()
 
-        async def on_transcription(result: Any, meta: Any) -> None:
+        async def on_transcription(result: Any, meta: Any, audio: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.pipeline_manager import _build_sentiment_payload
 
@@ -191,7 +191,7 @@ class TestConcurrentLoad:
         mock_analyzer = _make_mock_analyzer()
         event_bus = EventBus()
 
-        async def on_transcription(result: Any, meta: Any) -> None:
+        async def on_transcription(result: Any, meta: Any, audio: Any) -> None:
             sentiment = await mock_analyzer.analyze(result.text)
             from tiltometer.pipeline_manager import _build_sentiment_payload
 

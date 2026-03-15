@@ -33,7 +33,7 @@ class TranscriptionWorker:
         engine: TranscriptionEngine,
         on_result: (
             Callable[
-                [TranscriptionResult, AudioChunkMeta],
+                [TranscriptionResult, AudioChunkMeta, np.ndarray],
                 Coroutine[Any, Any, None],
             ]
             | None
@@ -80,7 +80,7 @@ class TranscriptionWorker:
             try:
                 result = await self._engine.transcribe(audio)
                 if self._on_result and result.text.strip():
-                    await self._on_result(result, meta)
+                    await self._on_result(result, meta, audio)
             except Exception:
                 logger.exception(
                     "Transcription failed for speaker %s",

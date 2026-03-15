@@ -52,8 +52,8 @@ Source code lives in `src/tiltometer/`. Key modules:
 
 ## Current state
 
-- **Phase:** Pipeline Health Monitoring + Session/Pipeline Unification Complete
-- **Last conversation:** 2026-03-15 — Pipeline task done-callback, error/completion handlers, session start/stop delegation to pipeline_manager, _run_pipeline exception re-raise. 355 tests, mypy strict, ruff clean.
+- **Phase:** Speech Emotion Recognition (SER) + Text/Audio Fusion Complete
+- **Last conversation:** 2026-03-15 — wav2vec2-XLSR SER protocol + analyzer, SER→target emotion mapping, FusedAnalyzer (concurrent text+audio with alpha blending), audio passthrough in worker, pipeline manager SER wiring. 397 tests, mypy strict, ruff clean.
 - **Next priority:** Discord live testing, multi-session support, session export/import.
 - **Tooling:** uv for environment management, ruff for formatting/linting (see Conventions)
 

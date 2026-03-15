@@ -29,6 +29,13 @@ whisper_repetition_penalty: 1.2
 sentiment_model_name: SamLowe/roberta-base-go_emotions
 sentiment_device: cpu
 
+# Speech Emotion Recognition (SER) — fuses audio emotion with text sentiment
+ser_enabled: false
+ser_model_name: ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition
+ser_device: cpu
+# Fusion weight: 0.0 = audio-only, 0.6 = balanced (default), 1.0 = text-only
+ser_fusion_alpha: 0.6
+
 # Voice activity detection (Silero VAD)
 vad_min_silence_ms: 300
 vad_max_speech_s: 15.0

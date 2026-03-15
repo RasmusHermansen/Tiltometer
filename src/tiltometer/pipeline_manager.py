@@ -9,7 +9,9 @@ import time
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from tiltometer.analysis.fused_analyzer import FusedAnalyzer
 from tiltometer.analysis.huggingface import HuggingFaceAnalyzer
+from tiltometer.analysis.ser_wav2vec2 import Wav2Vec2EmotionAnalyzer
 from tiltometer.events import (
     AUDIO_ACTIVITY,
     PIPELINE_STATE_CHANGED,
@@ -71,6 +73,8 @@ class PipelineManager:
         self._pipeline: AudioPipeline | None = None
         self._engine: FasterWhisperEngine | None = None
         self._analyzer: HuggingFaceAnalyzer | None = None
+        self._ser_analyzer: Wav2Vec2EmotionAnalyzer | None = None
+        self._fused_analyzer: FusedAnalyzer | None = None
         self._worker: TranscriptionWorker | None = None
         self._influence: InfluenceEngine | None = None
         self._repo: SessionRepository | None = None
@@ -223,13 +227,31 @@ class PipelineManager:
                 analyzer = HuggingFaceAnalyzer(self._settings)
                 await analyzer.initialize()
 
+                # 3b. Optional SER model + fusion
+                ser_analyzer: Wav2Vec2EmotionAnalyzer | None = None
+                fused: FusedAnalyzer | None = None
+                if self._settings.ser_enabled:
+                    await self._set_state(
+                        PipelineState.STARTING, detail="Loading SER model..."
+                    )
+                    ser_analyzer = Wav2Vec2EmotionAnalyzer(self._settings)
+                    await ser_analyzer.initialize()
+                    fused = FusedAnalyzer(
+                        analyzer, ser_analyzer, alpha=self._settings.ser_fusion_alpha
+                    )
+
                 # 4. Transcription worker with session-gated callback
                 session_state = self._session_state
 
-                async def on_transcription(result: Any, meta: AudioChunkMeta) -> None:
+                async def on_transcription(
+                    result: Any, meta: AudioChunkMeta, audio: Any
+                ) -> None:
                     if not session_state.is_active:
                         return
-                    sentiment = await analyzer.analyze(result.text)
+                    if fused is not None:
+                        sentiment = await fused.analyze(result.text, audio)
+                    else:
+                        sentiment = await analyzer.analyze(result.text)
                     payload = _build_sentiment_payload(
                         sentiment, meta, session_state.session_id or ""
                     )
@@ -275,6 +297,8 @@ class PipelineManager:
                 self._pipeline = pipeline
                 self._engine = engine
                 self._analyzer = analyzer
+                self._ser_analyzer = ser_analyzer
+                self._fused_analyzer = fused
                 self._worker = worker
                 self._influence = influence
                 self._repo = repo
@@ -336,6 +360,8 @@ class PipelineManager:
             await self._engine.shutdown()
         if self._analyzer is not None:
             await self._analyzer.shutdown()
+        if self._ser_analyzer is not None:
+            await self._ser_analyzer.shutdown()
 
         # Unsubscribe influence
         if self._influence is not None:
@@ -380,6 +406,11 @@ class PipelineManager:
         except Exception:
             pass
         try:
+            if self._ser_analyzer is not None:
+                await self._ser_analyzer.shutdown()
+        except Exception:
+            pass
+        try:
             if self._influence is not None:
                 self._influence.unsubscribe()
         except Exception:
@@ -396,6 +427,8 @@ class PipelineManager:
         self._pipeline = None
         self._engine = None
         self._analyzer = None
+        self._ser_analyzer = None
+        self._fused_analyzer = None
         self._worker = None
         self._influence = None
         self._repo = None
@@ -508,6 +541,10 @@ class PipelineManager:
             "whisper_language": self._settings.whisper_language,
             "sentiment_model_name": self._settings.sentiment_model_name,
             "sentiment_device": self._settings.sentiment_device,
+            "ser_enabled": self._settings.ser_enabled,
+            "ser_model_name": self._settings.ser_model_name,
+            "ser_device": self._settings.ser_device,
+            "ser_fusion_alpha": self._settings.ser_fusion_alpha,
         }
 
 

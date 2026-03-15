@@ -108,6 +108,24 @@ class TiltometerSettings(BaseSettings):
         description="Device for sentiment inference: 'cuda' or 'cpu'",
     )
 
+    # --- Speech Emotion Recognition (SER) ---
+    ser_enabled: bool = Field(
+        default=False,
+        description="Enable wav2vec2-based speech emotion recognition",
+    )
+    ser_model_name: str = Field(
+        default="ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition",
+        description="HuggingFace SER model ID",
+    )
+    ser_device: str = Field(
+        default="cpu",
+        description="Device for SER inference: 'cuda' or 'cpu'",
+    )
+    ser_fusion_alpha: float = Field(
+        default=0.6,
+        description="Fusion weight: 0.0=audio-only, 1.0=text-only",
+    )
+
     # --- VAD ---
     vad_min_silence_ms: int = Field(
         default=300,

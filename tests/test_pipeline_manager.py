@@ -196,6 +196,109 @@ class TestFileOverride:
         assert manager._speaker_id == "bob"
 
 
+class TestSERPipeline:
+    """Tests for SER-enabled pipeline startup."""
+
+    @patch("tiltometer.pipeline_manager.FasterWhisperEngine")
+    @patch("tiltometer.pipeline_manager.HuggingFaceAnalyzer")
+    @patch("tiltometer.pipeline_manager.Wav2Vec2EmotionAnalyzer")
+    @patch("tiltometer.pipeline_manager.MicrophoneAudioSource")
+    @patch("tiltometer.pipeline_manager.AudioPipeline")
+    @patch("tiltometer.pipeline_manager.TranscriptionWorker")
+    @patch("tiltometer.pipeline_manager.NullRepository")
+    @patch("tiltometer.pipeline_manager.InfluenceEngine")
+    async def test_ser_enabled_creates_fused_analyzer(
+        self,
+        mock_influence: MagicMock,
+        mock_repo: MagicMock,
+        mock_worker: MagicMock,
+        mock_pipeline: MagicMock,
+        mock_mic: MagicMock,
+        mock_ser: MagicMock,
+        mock_analyzer: MagicMock,
+        mock_engine: MagicMock,
+        manager: PipelineManager,
+        settings: TiltometerSettings,
+    ) -> None:
+        """SER-enabled pipeline creates and initializes Wav2Vec2EmotionAnalyzer."""
+        settings.audio_source = "microphone"
+        settings.ser_enabled = True
+
+        # Mock all async methods
+        mock_engine.return_value.initialize = AsyncMock()
+        mock_engine.return_value.shutdown = AsyncMock()
+        mock_analyzer.return_value.initialize = AsyncMock()
+        mock_analyzer.return_value.shutdown = AsyncMock()
+        mock_analyzer.return_value.analyze = AsyncMock()
+        mock_ser.return_value.initialize = AsyncMock()
+        mock_ser.return_value.shutdown = AsyncMock()
+        mock_ser.return_value.analyze_audio = AsyncMock()
+        mock_worker.return_value.start = AsyncMock()
+        mock_worker.return_value.stop = AsyncMock()
+        mock_repo.return_value.initialize = AsyncMock()
+        mock_repo.return_value.create_session = AsyncMock()
+        mock_repo.return_value.shutdown = AsyncMock()
+        mock_repo.return_value.end_session = AsyncMock()
+        mock_influence.return_value.subscribe = MagicMock()
+        mock_influence.return_value.unsubscribe = MagicMock()
+
+        await manager.start()
+        assert manager.state == PipelineState.RUNNING
+        mock_ser.return_value.initialize.assert_called_once()
+        assert manager._ser_analyzer is not None
+        assert manager._fused_analyzer is not None
+
+    @patch("tiltometer.pipeline_manager.FasterWhisperEngine")
+    @patch("tiltometer.pipeline_manager.HuggingFaceAnalyzer")
+    @patch("tiltometer.pipeline_manager.MicrophoneAudioSource")
+    @patch("tiltometer.pipeline_manager.AudioPipeline")
+    @patch("tiltometer.pipeline_manager.TranscriptionWorker")
+    @patch("tiltometer.pipeline_manager.NullRepository")
+    @patch("tiltometer.pipeline_manager.InfluenceEngine")
+    async def test_ser_disabled_no_fused_analyzer(
+        self,
+        mock_influence: MagicMock,
+        mock_repo: MagicMock,
+        mock_worker: MagicMock,
+        mock_pipeline: MagicMock,
+        mock_mic: MagicMock,
+        mock_analyzer: MagicMock,
+        mock_engine: MagicMock,
+        manager: PipelineManager,
+        settings: TiltometerSettings,
+    ) -> None:
+        """SER-disabled pipeline does not create SER analyzer."""
+        settings.audio_source = "microphone"
+        settings.ser_enabled = False
+
+        mock_engine.return_value.initialize = AsyncMock()
+        mock_engine.return_value.shutdown = AsyncMock()
+        mock_analyzer.return_value.initialize = AsyncMock()
+        mock_analyzer.return_value.shutdown = AsyncMock()
+        mock_analyzer.return_value.analyze = AsyncMock()
+        mock_worker.return_value.start = AsyncMock()
+        mock_worker.return_value.stop = AsyncMock()
+        mock_repo.return_value.initialize = AsyncMock()
+        mock_repo.return_value.create_session = AsyncMock()
+        mock_repo.return_value.shutdown = AsyncMock()
+        mock_repo.return_value.end_session = AsyncMock()
+        mock_influence.return_value.subscribe = MagicMock()
+        mock_influence.return_value.unsubscribe = MagicMock()
+
+        await manager.start()
+        assert manager.state == PipelineState.RUNNING
+        assert manager._ser_analyzer is None
+        assert manager._fused_analyzer is None
+
+    def test_get_config_includes_ser_fields(self, manager: PipelineManager) -> None:
+        """get_config returns SER-related fields."""
+        config = manager.get_config()
+        assert "ser_enabled" in config
+        assert "ser_model_name" in config
+        assert "ser_device" in config
+        assert "ser_fusion_alpha" in config
+
+
 class TestPipelineTaskDoneCallback:
     """Tests for pipeline task done-callback and health monitoring."""
 

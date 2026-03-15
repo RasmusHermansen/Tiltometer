@@ -10,6 +10,17 @@ Last updated: 2026-03-15
 
 ## Completed
 
+### Speech Emotion Recognition (SER) + Text/Audio Fusion — 2026-03-15
+- `AudioEmotionAnalyzer` protocol + `AudioEmotionResult`/`AudioEmotionScore` data types (ADR-001 Protocol pattern)
+- `Wav2Vec2EmotionAnalyzer` — wav2vec2-XLSR SER model via HuggingFace `audio-classification` pipeline, CPU inference via `run_in_executor`
+- SER emotion mapping: 8 wav2vec2 labels (angry/calm/disgust/fearful/happy/neutral/sad/surprised) → 8 target emotions
+- `FusedAnalyzer` — concurrent `asyncio.gather` of text + audio analysis, configurable alpha blending, recomputed valence/arousal
+- Audio passthrough: `TranscriptionWorker` callback now receives raw audio alongside transcription result
+- Pipeline manager: conditional SER initialization when `ser_enabled=true`, fused analysis routing, SER shutdown/cleanup
+- Config: `ser_enabled`, `ser_model_name`, `ser_device`, `ser_fusion_alpha` fields + `config.example.yaml` updated
+- 43 new tests (7 protocol, 11 mapping, 7 wav2vec2, 14 fused, 3 pipeline manager SER), 397 total passing, mypy strict, ruff clean
+
+
 ### Pipeline Health Monitoring + Session/Pipeline Unification — 2026-03-15
 - `_run_pipeline` re-raises exceptions instead of swallowing them
 - Pipeline task done-callback (`_on_pipeline_task_done`) detects failure/completion

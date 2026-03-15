@@ -84,7 +84,7 @@ class TestTranscriptionWorker:
         await worker.submit(audio_chunk, meta)
         await worker.stop()
 
-        callback.assert_called_once_with(transcription_result, meta)
+        callback.assert_called_once_with(transcription_result, meta, audio_chunk)
 
     async def test_empty_text_not_forwarded(
         self,

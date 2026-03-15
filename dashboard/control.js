@@ -1,23 +1,95 @@
-// Tiltometer Dashboard — Pipeline Control Panel
+// Tiltometer Dashboard — Pipeline Control (Modal)
 (function() {
     'use strict';
 
     var pipelineState = 'idle';
     var devices = [];
     var models = {};
+    var modalOpen = false;
 
     function init() {
         fetchState();
         fetchConfig();
         fetchDevices();
         fetchModels();
+
+        // Escape key closes modal
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && modalOpen) {
+                closePipelineModal();
+            }
+        });
     }
+
+    // === Modal open/close ===
+
+    function openPipelineModal() {
+        var backdrop = document.getElementById('pipeline-modal-backdrop');
+        var modal = document.getElementById('pipeline-modal');
+        if (backdrop) backdrop.classList.add('open');
+        if (modal) modal.classList.add('open');
+        modalOpen = true;
+    }
+
+    function closePipelineModal() {
+        var backdrop = document.getElementById('pipeline-modal-backdrop');
+        var modal = document.getElementById('pipeline-modal');
+        if (backdrop) backdrop.classList.remove('open');
+        if (modal) modal.classList.remove('open');
+        modalOpen = false;
+        sessionStorage.setItem('tilt_modal_dismissed', '1');
+    }
+
+    function togglePipelineModal() {
+        if (modalOpen) {
+            closePipelineModal();
+        } else {
+            openPipelineModal();
+        }
+    }
+
+    // === Header status helpers ===
+
+    function setHeaderDot(state) {
+        var dot = document.getElementById('pipeline-dot');
+        if (!dot) return;
+        dot.className = 'pipeline-dot';
+        if (state === 'running') {
+            dot.classList.add('running');
+        } else if (state === 'error') {
+            dot.classList.add('error');
+        }
+    }
+
+    function setHeaderStatus(text) {
+        var el = document.getElementById('pipeline-header-status');
+        if (el) el.textContent = text || '';
+    }
+
+    function buildHeaderSummary() {
+        var src = document.getElementById('ctl-audio-source');
+        var model = document.getElementById('ctl-whisper-model');
+        var device = document.getElementById('ctl-whisper-device');
+        var parts = [];
+        if (src) parts.push(src.value);
+        if (model) parts.push(model.value);
+        if (device) parts.push(device.value);
+        var serCb = document.getElementById('ctl-ser-enabled');
+        if (serCb && serCb.checked) parts.push('SER');
+        return parts.join(' \u00b7 ');
+    }
+
+    // === Data fetching ===
 
     function fetchState() {
         fetch('/api/pipeline/state')
             .then(function(res) { return res.json(); })
             .then(function(data) {
                 updatePipelineUI(data);
+                // Auto-open modal on first idle visit (once per browser session)
+                if (data.state === 'idle' && !sessionStorage.getItem('tilt_modal_dismissed')) {
+                    openPipelineModal();
+                }
             })
             .catch(function(err) { console.warn('Failed to fetch pipeline state:', err); });
     }
@@ -68,6 +140,7 @@
         populateSelect('ctl-whisper-device', m.whisper_devices || []);
         populateSelect('ctl-whisper-compute', m.whisper_compute_types || []);
         populateSelect('ctl-sentiment-model', m.sentiment_models || []);
+        populateSelect('ctl-ser-model', m.ser_models || []);
 
         var srcSel = document.getElementById('ctl-audio-source');
         if (srcSel && m.audio_sources) {
@@ -106,6 +179,12 @@
         setCheckboxValue('ctl-whisper-word-ts', cfg.whisper_word_timestamps);
         setInputValue('ctl-whisper-rep-penalty', cfg.whisper_repetition_penalty);
         setSelectValue('ctl-sentiment-model', cfg.sentiment_model_name);
+        setCheckboxValue('ctl-ser-enabled', cfg.ser_enabled);
+        setSelectValue('ctl-ser-model', cfg.ser_model_name);
+        setSelectValue('ctl-ser-device', cfg.ser_device);
+        setInputValue('ctl-ser-alpha', cfg.ser_fusion_alpha);
+        updateAlphaLabel();
+        toggleSERRows();
         toggleMicDeviceRow();
     }
 
@@ -127,9 +206,10 @@
     function toggleMicDeviceRow() {
         var srcSel = document.getElementById('ctl-audio-source');
         var micRow = document.getElementById('ctl-mic-row');
-        if (srcSel && micRow) {
-            micRow.style.display = srcSel.value === 'microphone' ? '' : 'none';
-        }
+        var micLabel = document.getElementById('ctl-mic-row-label');
+        var show = srcSel && srcSel.value === 'microphone';
+        if (micRow) micRow.style.display = show ? '' : 'none';
+        if (micLabel) micLabel.style.display = show ? '' : 'none';
     }
 
     function getFormConfig() {
@@ -160,13 +240,30 @@
         if (wrp && wrp.value) cfg.whisper_repetition_penalty = parseFloat(wrp.value);
         var sm = document.getElementById('ctl-sentiment-model');
         if (sm) cfg.sentiment_model_name = sm.value;
+        var serCb = document.getElementById('ctl-ser-enabled');
+        if (serCb) cfg.ser_enabled = serCb.checked;
+        if (cfg.ser_enabled) {
+            var serM = document.getElementById('ctl-ser-model');
+            if (serM) cfg.ser_model_name = serM.value;
+            var serD = document.getElementById('ctl-ser-device');
+            if (serD) cfg.ser_device = serD.value;
+            var serA = document.getElementById('ctl-ser-alpha');
+            if (serA) cfg.ser_fusion_alpha = parseFloat(serA.value);
+        }
         return cfg;
     }
 
+    // === Pipeline start/stop ===
+
     function startPipeline() {
+        if (pipelineState === 'starting' || pipelineState === 'running') return;
         var cfg = getFormConfig();
+        var startBtn = document.getElementById('ctl-start');
+        var stopBtn = document.getElementById('ctl-stop');
         setStatus('Saving configuration...');
         setFormDisabled(true);
+        if (startBtn) startBtn.classList.add('loading');
+        if (stopBtn) stopBtn.disabled = true;
 
         fetch('/api/pipeline/config', {
             method: 'PUT',
@@ -187,15 +284,27 @@
         })
         .then(function(data) {
             setStatus(data.detail || 'Starting...');
+            // Auto-close modal — the WebSocket pipeline_state message will update the header
+            closePipelineModal();
         })
         .catch(function(err) {
             setStatus('Error: ' + err.message, true);
             setFormDisabled(false);
+        })
+        .finally(function() {
+            if (startBtn) startBtn.classList.remove('loading');
+            if (stopBtn) stopBtn.disabled = false;
         });
     }
 
     function stopPipeline() {
+        if (pipelineState === 'stopping' || pipelineState === 'idle') return;
+        var startBtn = document.getElementById('ctl-start');
+        var stopBtn = document.getElementById('ctl-stop');
         setStatus('Stopping pipeline...');
+        if (stopBtn) stopBtn.classList.add('loading');
+        if (startBtn) startBtn.disabled = true;
+
         fetch('/api/pipeline/stop', { method: 'POST' })
             .then(function(res) {
                 if (!res.ok) return res.json().then(function(e) { throw new Error(e.detail || 'Stop failed'); });
@@ -206,33 +315,38 @@
             })
             .catch(function(err) {
                 setStatus('Error: ' + err.message, true);
+            })
+            .finally(function() {
+                if (stopBtn) stopBtn.classList.remove('loading');
+                if (startBtn) startBtn.disabled = false;
             });
     }
 
+    // === UI state management ===
+
     function updatePipelineUI(data) {
         pipelineState = data.state;
-        var panel = document.getElementById('control-panel');
-        var form = document.getElementById('ctl-form');
         var startBtn = document.getElementById('ctl-start');
         var stopBtn = document.getElementById('ctl-stop');
-        var compactBar = document.getElementById('ctl-compact');
-
-        if (!panel) return;
 
         if (data.state === 'running') {
-            panel.classList.add('compact');
-            if (form) form.style.display = 'none';
+            // Header indicator
+            setHeaderDot('running');
+            setHeaderStatus(buildHeaderSummary());
+            // Modal: show stop, hide start, disable form
             if (startBtn) startBtn.style.display = 'none';
             if (stopBtn) stopBtn.style.display = '';
-            if (compactBar) compactBar.style.display = '';
             setStatus('Pipeline running');
             setFormDisabled(true);
+            // Auto-close modal when pipeline starts running
+            closePipelineModal();
         } else if (data.state === 'idle') {
-            panel.classList.remove('compact');
-            if (form) form.style.display = '';
+            // Header indicator
+            setHeaderDot('idle');
+            setHeaderStatus('');
+            // Modal: show start, hide stop, enable form
             if (startBtn) startBtn.style.display = '';
             if (stopBtn) stopBtn.style.display = 'none';
-            if (compactBar) compactBar.style.display = 'none';
             setStatus('Ready');
             setFormDisabled(false);
         } else if (data.state === 'starting' || data.state === 'stopping') {
@@ -240,11 +354,12 @@
             setFormDisabled(true);
             if (startBtn) startBtn.style.display = 'none';
         } else if (data.state === 'error') {
-            panel.classList.remove('compact');
-            if (form) form.style.display = '';
+            // Header indicator
+            setHeaderDot('error');
+            setHeaderStatus('');
+            // Modal: show start, hide stop, enable form for retry
             if (startBtn) startBtn.style.display = '';
             if (stopBtn) stopBtn.style.display = 'none';
-            if (compactBar) compactBar.style.display = 'none';
             setStatus('Error: ' + (data.error || 'Unknown error'), true);
             setFormDisabled(false);
         }
@@ -273,10 +388,35 @@
         updatePipelineUI(data);
     };
 
-    // Expose start/stop for button onclick
+    function toggleSERRows() {
+        var cb = document.getElementById('ctl-ser-enabled');
+        var details = document.querySelectorAll('.ctl-ser-detail');
+        var show = cb && cb.checked;
+        for (var i = 0; i < details.length; i++) {
+            if (show) {
+                details[i].classList.remove('hidden');
+            } else {
+                details[i].classList.add('hidden');
+            }
+        }
+    }
+
+    function updateAlphaLabel() {
+        var slider = document.getElementById('ctl-ser-alpha');
+        var label = document.getElementById('ctl-ser-alpha-value');
+        if (slider && label) {
+            label.textContent = parseFloat(slider.value).toFixed(2);
+        }
+    }
+
+    // Expose for button onclick handlers
     window.startPipeline = startPipeline;
     window.stopPipeline = stopPipeline;
     window.toggleMicDeviceRow = toggleMicDeviceRow;
+    window.toggleSERRows = toggleSERRows;
+    window.updateAlphaLabel = updateAlphaLabel;
+    window.togglePipelineModal = togglePipelineModal;
+    window.closePipelineModal = closePipelineModal;
 
     // Init on DOM ready
     if (document.readyState === 'loading') {

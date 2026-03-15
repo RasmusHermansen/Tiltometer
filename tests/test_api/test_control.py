@@ -234,3 +234,40 @@ class TestModelsEndpoint:
         assert "cpu" in data["whisper_devices"]
         assert "microphone" in data["audio_sources"]
         assert "discord" in data["audio_sources"]
+
+    def test_returns_ser_models(self, client: TestClient) -> None:
+        """Returns SER model options."""
+        resp = client.get("/api/models")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "ser_models" in data
+        assert len(data["ser_models"]) >= 1
+        assert "wav2vec2" in data["ser_models"][0]
+
+
+class TestSERConfigRoundTrip:
+    """Tests for SER fields in pipeline config."""
+
+    def test_config_includes_ser_fields(self, client: TestClient) -> None:
+        """GET config includes SER fields with defaults."""
+        resp = client.get("/api/pipeline/config")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "ser_enabled" in data
+        assert data["ser_enabled"] is False
+        assert "ser_model_name" in data
+        assert "ser_device" in data
+        assert "ser_fusion_alpha" in data
+
+    def test_update_ser_enabled(
+        self, client: TestClient, settings: TiltometerSettings
+    ) -> None:
+        """Can enable SER via config update."""
+        resp = client.put(
+            "/api/pipeline/config",
+            json={"ser_enabled": True, "ser_fusion_alpha": 0.75},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["ser_enabled"] is True
+        assert data["ser_fusion_alpha"] == 0.75

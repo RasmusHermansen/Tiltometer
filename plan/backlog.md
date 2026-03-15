@@ -10,6 +10,15 @@ Last updated: 2026-03-15
 
 ## Completed
 
+### SER Dashboard Integration — 2026-03-15
+- Added SER fields (`ser_enabled`, `ser_model_name`, `ser_device`, `ser_fusion_alpha`) to `PipelineConfigResponse` and `PipelineConfigUpdate`
+- Added `ser_models` list to `ModelsInfo` and `/api/models` endpoint
+- Dashboard: new SER section in pipeline modal with toggle, model select, device select, and fusion alpha slider
+- Dashboard: model badge ("Text" / "Fused") on speaker rows showing analysis mode
+- Header summary shows "SER" indicator when enabled
+- CSS: SER section accent, range slider, model badge styles, detail row toggle
+- 3 new tests (SER models endpoint, config defaults, config round-trip), 405 total passing, mypy strict, ruff clean
+
 ### Dashboard Whisper Tuning + Language Filter — 2026-03-15
 - Deleted stale `config.yaml` (overrode defaults with wrong values, lacked new fields)
 - Added 5 whisper tuning fields to API schemas (`PipelineConfigResponse`/`PipelineConfigUpdate`) and `get_config()`

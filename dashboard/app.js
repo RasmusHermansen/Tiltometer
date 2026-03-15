@@ -258,6 +258,12 @@
                 var vSpan = row.querySelector('.valence');
                 vSpan.className = 'valence ' + valenceClass;
                 vSpan.textContent = data.valence.toFixed(2);
+                var badge = row.querySelector('.model-badge');
+                if (badge) {
+                    var isFused = data.model_name && data.model_name.indexOf('fused') !== -1;
+                    badge.className = 'model-badge' + (isFused ? ' fused' : '');
+                    badge.textContent = isFused ? 'Fused' : 'Text';
+                }
                 row.classList.add('updated');
                 row.addEventListener('animationend', function() {
                     this.classList.remove('updated');
@@ -280,9 +286,15 @@
                 valenceSpan.className = 'valence ' + valenceClass;
                 valenceSpan.textContent = data.valence.toFixed(2);
 
+                var modelBadge = document.createElement('span');
+                var isFused = data.model_name && data.model_name.indexOf('fused') !== -1;
+                modelBadge.className = 'model-badge' + (isFused ? ' fused' : '');
+                modelBadge.textContent = isFused ? 'Fused' : 'Text';
+
                 newRow.appendChild(nameSpan);
                 newRow.appendChild(emotionSpan);
                 newRow.appendChild(valenceSpan);
+                newRow.appendChild(modelBadge);
                 el.appendChild(newRow);
 
                 newRow.addEventListener('animationend', function() {

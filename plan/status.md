@@ -1,8 +1,8 @@
 # Implementation Status
 
-## Phase: Speech Emotion Recognition (SER) + Text/Audio Fusion
+## Phase: SER Dashboard Integration
 
-Last updated: 2026-03-15 (402 tests)
+Last updated: 2026-03-15 (405 tests)
 
 ## Foundation
 
@@ -80,10 +80,10 @@ Last updated: 2026-03-15 (402 tests)
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `src/tiltometer/api/schemas.py` | done | done | 19 Pydantic models (+ DeviceInfo, ModelsInfo, PipelineState/Config/Update) |
+| `src/tiltometer/api/schemas.py` | done | done | 19 Pydantic models (+ DeviceInfo, ModelsInfo, PipelineState/Config/Update, SER fields) |
 | `src/tiltometer/api/websocket.py` | done | done | ConnectionManager + EventBus broadcasting + pipeline_state event |
 | `src/tiltometer/api/routes.py` | done | done | REST: health, session, speakers, timeline, sessions, aggregations, start/stop + pipeline delegation |
-| `src/tiltometer/api/control.py` | done | done | Pipeline control: devices, models, state, config, start/stop |
+| `src/tiltometer/api/control.py` | done | done | Pipeline control: devices, models (+ ser_models), state, config, start/stop |
 | `src/tiltometer/api/app.py` | done | done | FastAPI factory + pipeline_manager param + control router |
 
 ## Dashboard (Level 9)
@@ -93,8 +93,8 @@ Last updated: 2026-03-15 (402 tests)
 | `dashboard/index.html` | done | N/A | Live/Sessions tab nav, session browser panels, aggregation visualizations, session controls |
 | `dashboard/style.css` | done | N/A | Full visual overhaul + session browser styles, aggregation grid, tables |
 | `dashboard/sessions.js` | done | N/A | Session history browser, aggregation charts, tab switching |
-| `dashboard/app.js` | done | N/A | Keyed DOM reconciliation, FLIP leaderboard, data pulse, pipeline_state handler |
-| `dashboard/control.js` | done | N/A | Pipeline control panel: config form, start/stop, WebSocket state updates |
+| `dashboard/app.js` | done | N/A | Keyed DOM reconciliation, FLIP leaderboard, data pulse, pipeline_state handler, model badge (Text/Fused) |
+| `dashboard/control.js` | done | N/A | Pipeline control panel: config form, start/stop, WebSocket state updates, SER toggle/model/device/alpha |
 | `dashboard/charts.js` | done | N/A | In-place dataset reconciliation, gradient fills, animation config |
 | `dashboard/audio.js` | done | N/A | Canvas scrolling waveform + per-speaker level meters |
 

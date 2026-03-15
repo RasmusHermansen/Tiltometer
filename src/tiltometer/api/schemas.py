@@ -159,6 +159,7 @@ class ModelsInfo(BaseModel):
     whisper_devices: list[str]
     whisper_compute_types: list[str]
     sentiment_models: list[str]
+    ser_models: list[str]
     audio_sources: list[str]
 
 
@@ -186,6 +187,10 @@ class PipelineConfigResponse(BaseModel):
     whisper_repetition_penalty: float = 1.2
     sentiment_model_name: str
     sentiment_device: str
+    ser_enabled: bool = False
+    ser_model_name: str = "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition"
+    ser_device: str = "cpu"
+    ser_fusion_alpha: float = 0.6
 
 
 class PipelineConfigUpdate(BaseModel):
@@ -204,3 +209,7 @@ class PipelineConfigUpdate(BaseModel):
     whisper_repetition_penalty: float | None = None
     sentiment_model_name: str | None = None
     sentiment_device: str | None = None
+    ser_enabled: bool | None = None
+    ser_model_name: str | None = None
+    ser_device: str | None = None
+    ser_fusion_alpha: float | None = None

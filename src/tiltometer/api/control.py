@@ -72,6 +72,9 @@ def create_control_router(manager: PipelineManager) -> APIRouter:
             sentiment_models=[
                 "SamLowe/roberta-base-go_emotions",
             ],
+            ser_models=[
+                "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition",
+            ],
             audio_sources=["microphone", "discord"],
         )
 

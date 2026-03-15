@@ -52,8 +52,8 @@ Source code lives in `src/tiltometer/`. Key modules:
 
 ## Current state
 
-- **Phase:** Speech Emotion Recognition (SER) + Text/Audio Fusion Complete
-- **Last conversation:** 2026-03-15 — Dashboard whisper tuning (6 new fields exposed in UI/API), language validation filter in faster-whisper, deleted stale config.yaml. 402 tests, mypy strict, ruff clean.
+- **Phase:** SER Dashboard Integration Complete
+- **Last conversation:** 2026-03-15 — Surfaced SER in dashboard: toggle/model/device/alpha controls in pipeline modal, model badge (Text/Fused) on speaker rows, SER fields in API schemas, 3 new tests. 405 tests, mypy strict, ruff clean.
 - **Next priority:** Discord live testing, multi-session support, session export/import.
 - **Tooling:** uv for environment management, ruff for formatting/linting (see Conventions)
 

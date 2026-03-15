@@ -20,6 +20,13 @@
             <button id="btn-stop-session" class="session-btn stop" onclick="stopSession()">Stop Session</button>
             <button id="btn-start-session" class="session-btn start" onclick="startSession()" style="display:none">Start Session</button>
         </div>
+        <div class="pipeline-trigger">
+            <button id="pipeline-btn" class="pipeline-gear-btn" onclick="togglePipelineModal()" title="Pipeline settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span id="pipeline-dot" class="pipeline-dot"></span>
+            </button>
+            <span id="pipeline-header-status" class="pipeline-header-status"></span>
+        </div>
         <div class="header-right">
             <div id="data-pulse">
                 <span class="pulse-dot"></span>
@@ -34,79 +41,6 @@
 
     <!-- Live View (existing panels) -->
     <main id="live-view">
-        <section id="control-panel" class="panel">
-            <h2>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                Pipeline Control
-            </h2>
-            <div id="ctl-form">
-                <div class="control-grid">
-                    <label for="ctl-audio-source">Audio Source</label>
-                    <select id="ctl-audio-source" onchange="toggleMicDeviceRow()">
-                        <option value="microphone">microphone</option>
-                        <option value="discord">discord</option>
-                    </select>
-
-                    <label for="ctl-mic-device" id="ctl-mic-row-label">Microphone</label>
-                    <div id="ctl-mic-row">
-                        <select id="ctl-mic-device">
-                            <option value="">Loading...</option>
-                        </select>
-                    </div>
-
-                    <label for="ctl-whisper-model">Whisper Model</label>
-                    <select id="ctl-whisper-model">
-                        <option value="large-v3-turbo">large-v3-turbo</option>
-                    </select>
-
-                    <label for="ctl-whisper-device">Whisper Device</label>
-                    <select id="ctl-whisper-device">
-                        <option value="cuda">cuda</option>
-                        <option value="cpu">cpu</option>
-                    </select>
-
-                    <label for="ctl-whisper-compute">Compute Type</label>
-                    <select id="ctl-whisper-compute">
-                        <option value="float16">float16</option>
-                    </select>
-
-                    <label for="ctl-whisper-language">Language</label>
-                    <input type="text" id="ctl-whisper-language" placeholder="auto-detect" maxlength="5" title="ISO 639-1 code (e.g. da, en) or empty for auto-detect">
-
-                    <label for="ctl-whisper-beam-size">Beam Size</label>
-                    <input type="number" id="ctl-whisper-beam-size" min="1" max="10" value="5">
-
-                    <label for="ctl-whisper-initial-prompt">Initial Prompt</label>
-                    <input type="text" id="ctl-whisper-initial-prompt" placeholder="none">
-
-                    <label for="ctl-whisper-condition">Condition on Prev</label>
-                    <input type="checkbox" id="ctl-whisper-condition" checked>
-
-                    <label for="ctl-whisper-word-ts">Word Timestamps</label>
-                    <input type="checkbox" id="ctl-whisper-word-ts" checked>
-
-                    <label for="ctl-whisper-rep-penalty">Repetition Penalty</label>
-                    <input type="number" id="ctl-whisper-rep-penalty" min="0.5" max="2.0" step="0.1" value="1.2">
-
-                    <label for="ctl-sentiment-model">Sentiment Model</label>
-                    <select id="ctl-sentiment-model">
-                        <option value="SamLowe/roberta-base-go_emotions">SamLowe/roberta-base-go_emotions</option>
-                    </select>
-                </div>
-            </div>
-            <div id="ctl-compact" style="display:none">
-                <span class="ctl-running-indicator">
-                    <span class="ctl-running-dot"></span>
-                    Pipeline running
-                </span>
-            </div>
-            <div class="ctl-actions">
-                <span id="ctl-status" class="ctl-status">Ready</span>
-                <button id="ctl-start" class="session-btn start" onclick="startPipeline()">Start Pipeline</button>
-                <button id="ctl-stop" class="session-btn stop" onclick="stopPipeline()" style="display:none">Stop Pipeline</button>
-            </div>
-        </section>
-
         <section id="audio-panel" class="panel">
             <h2>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
@@ -230,6 +164,131 @@
             </div>
         </section>
     </main>
+
+    <!-- Pipeline Configuration Modal -->
+    <div id="pipeline-modal-backdrop" class="modal-backdrop" onclick="closePipelineModal()"></div>
+    <div id="pipeline-modal" class="modal" role="dialog" aria-label="Pipeline Configuration">
+        <div class="modal-header">
+            <h2>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Pipeline Configuration
+            </h2>
+            <button class="modal-close" onclick="closePipelineModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="ctl-form">
+                <div class="ctl-section">
+                    <h3 class="ctl-section-title">Audio</h3>
+                    <div class="control-grid">
+                        <label for="ctl-audio-source">Audio Source</label>
+                        <select id="ctl-audio-source" onchange="toggleMicDeviceRow()">
+                            <option value="microphone">microphone</option>
+                            <option value="discord">discord</option>
+                        </select>
+
+                        <label for="ctl-mic-device" id="ctl-mic-row-label">Microphone</label>
+                        <div id="ctl-mic-row">
+                            <select id="ctl-mic-device">
+                                <option value="">Loading...</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ctl-section">
+                    <h3 class="ctl-section-title">Whisper</h3>
+                    <div class="control-grid">
+                        <label for="ctl-whisper-model">Model</label>
+                        <select id="ctl-whisper-model">
+                            <option value="large-v3-turbo">large-v3-turbo</option>
+                        </select>
+
+                        <label for="ctl-whisper-device">Device</label>
+                        <select id="ctl-whisper-device">
+                            <option value="cuda">cuda</option>
+                            <option value="cpu">cpu</option>
+                        </select>
+
+                        <label for="ctl-whisper-compute">Compute Type</label>
+                        <select id="ctl-whisper-compute">
+                            <option value="float16">float16</option>
+                        </select>
+
+                        <label for="ctl-whisper-language">Language</label>
+                        <input type="text" id="ctl-whisper-language" placeholder="auto-detect" maxlength="5" title="ISO 639-1 code (e.g. da, en) or empty for auto-detect">
+                    </div>
+                </div>
+
+                <details class="ctl-section ctl-advanced">
+                    <summary class="ctl-section-title">Advanced</summary>
+                    <div class="control-grid">
+                        <label for="ctl-whisper-beam-size">Beam Size</label>
+                        <input type="number" id="ctl-whisper-beam-size" min="1" max="10" value="5">
+
+                        <label for="ctl-whisper-initial-prompt">Initial Prompt</label>
+                        <input type="text" id="ctl-whisper-initial-prompt" placeholder="none">
+
+                        <label for="ctl-whisper-condition">Condition on Prev</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="ctl-whisper-condition" checked>
+                            <span class="toggle-track"></span>
+                        </label>
+
+                        <label for="ctl-whisper-word-ts">Word Timestamps</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="ctl-whisper-word-ts" checked>
+                            <span class="toggle-track"></span>
+                        </label>
+
+                        <label for="ctl-whisper-rep-penalty">Repetition Penalty</label>
+                        <input type="number" id="ctl-whisper-rep-penalty" min="0.5" max="2.0" step="0.1" value="1.2">
+                    </div>
+                </details>
+
+                <div class="ctl-section">
+                    <h3 class="ctl-section-title">Sentiment</h3>
+                    <div class="control-grid">
+                        <label for="ctl-sentiment-model">Model</label>
+                        <select id="ctl-sentiment-model">
+                            <option value="SamLowe/roberta-base-go_emotions">SamLowe/roberta-base-go_emotions</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="ctl-section ctl-ser-section">
+                    <h3 class="ctl-section-title">Speech Emotion Recognition</h3>
+                    <div class="control-grid">
+                        <label for="ctl-ser-enabled">Enable SER</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="ctl-ser-enabled" onchange="toggleSERRows()">
+                            <span class="toggle-track"></span>
+                        </label>
+
+                        <label for="ctl-ser-model" class="ctl-ser-detail">Model</label>
+                        <select id="ctl-ser-model" class="ctl-ser-detail">
+                            <option value="ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition">wav2vec2-xlsr-ser</option>
+                        </select>
+
+                        <label for="ctl-ser-device" class="ctl-ser-detail">Device</label>
+                        <select id="ctl-ser-device" class="ctl-ser-detail">
+                            <option value="cpu">cpu</option>
+                        </select>
+
+                        <label for="ctl-ser-alpha" class="ctl-ser-detail">Fusion Alpha</label>
+                        <div class="ctl-ser-detail ctl-range-row">
+                            <input type="range" id="ctl-ser-alpha" min="0" max="1" step="0.05" value="0.6" oninput="updateAlphaLabel()">
+                            <span id="ctl-ser-alpha-value" class="ctl-range-value">0.60</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <span id="ctl-status" class="ctl-status">Ready</span>
+            <button id="ctl-start" class="session-btn start" onclick="startPipeline()">Start Pipeline</button>
+            <button id="ctl-stop" class="session-btn stop" onclick="stopPipeline()" style="display:none">Stop Pipeline</button>
+        </div>
+    </div>
 
     <script src="/audio.js"></script>
     <script src="/control.js"></script>

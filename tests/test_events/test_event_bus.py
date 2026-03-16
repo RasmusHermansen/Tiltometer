@@ -104,6 +104,41 @@ async def test_publish_concurrent_exception_isolated(event_bus: EventBus) -> Non
     good_mock.assert_called_once_with({"x": 1})
 
 
+async def test_unsubscribe_nonexistent_no_crash(event_bus: EventBus) -> None:
+    """Unsubscribing a callback that was never subscribed should not raise."""
+
+    async def handler(data: dict[str, Any]) -> None:
+        pass
+
+    event_bus.unsubscribe(SENTIMENT_ANALYZED, handler)
+
+
+async def test_double_unsubscribe_no_crash(event_bus: EventBus) -> None:
+    """Unsubscribing twice should not raise on the second call."""
+    mock = AsyncMock()
+    event_bus.subscribe(SESSION_STARTED, mock)
+    event_bus.unsubscribe(SESSION_STARTED, mock)
+    event_bus.unsubscribe(SESSION_STARTED, mock)
+
+
+async def test_publish_concurrent_snapshot_isolation(event_bus: EventBus) -> None:
+    """Subscriber list mutation during publish_concurrent should not crash."""
+    results: list[int] = []
+
+    async def self_unsubscribing(data: dict[str, Any]) -> None:
+        event_bus.unsubscribe(SENTIMENT_ANALYZED, self_unsubscribing)
+        results.append(1)
+
+    async def normal(data: dict[str, Any]) -> None:
+        results.append(2)
+
+    event_bus.subscribe(SENTIMENT_ANALYZED, self_unsubscribing)
+    event_bus.subscribe(SENTIMENT_ANALYZED, normal)
+    await event_bus.publish_concurrent(SENTIMENT_ANALYZED, {})
+
+    assert sorted(results) == [1, 2]
+
+
 def test_event_type_constants() -> None:
     assert SENTIMENT_ANALYZED == "sentiment.analyzed"
     assert INFLUENCE_UPDATED == "influence.updated"

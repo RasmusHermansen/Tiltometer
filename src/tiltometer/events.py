@@ -31,7 +31,14 @@ class EventBus:
 
     def unsubscribe(self, event_type: str, callback: EventCallback) -> None:
         """Remove a callback for an event type."""
-        self._subscribers[event_type].remove(callback)
+        try:
+            self._subscribers[event_type].remove(callback)
+        except ValueError:
+            logger.warning(
+                "Callback %s not found for event %s (already unsubscribed?)",
+                getattr(callback, "__qualname__", repr(callback)),
+                event_type,
+            )
 
     async def publish(self, event_type: str, data: dict[str, Any]) -> None:
         """Emit an event to all subscribers. Exceptions are logged, not raised."""
@@ -47,15 +54,14 @@ class EventBus:
 
     async def publish_concurrent(self, event_type: str, data: dict[str, Any]) -> None:
         """Emit an event to all subscribers concurrently via gather."""
-        tasks = []
-        for callback in self._subscribers[event_type]:
-            tasks.append(asyncio.create_task(callback(data)))
+        subscribers = list(self._subscribers[event_type])
+        tasks = [asyncio.create_task(cb(data)) for cb in subscribers]
         results = await asyncio.gather(*tasks, return_exceptions=True)
         for i, result in enumerate(results):
             if isinstance(result, BaseException):
                 logger.exception(
                     "Error in subscriber %s for event %s",
-                    self._subscribers[event_type][i].__qualname__,
+                    subscribers[i].__qualname__,
                     event_type,
                     exc_info=result,
                 )

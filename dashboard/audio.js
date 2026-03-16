@@ -121,7 +121,7 @@
 
         if (buffer.length === 0) {
             // Draw subtle baseline in waveform area
-            ctx.strokeStyle = 'rgba(88, 166, 255, 0.1)';
+            ctx.strokeStyle = themeColor('waveform-baseline');
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.moveTo(0, waveTop + waveH / 2);
@@ -143,11 +143,11 @@
             var y = waveTop + (waveH - barH) / 2;
 
             if (sample.is_speech) {
-                ctx.fillStyle = 'rgba(88, 166, 255, 0.85)';
-                ctx.shadowColor = 'rgba(88, 166, 255, 0.4)';
+                ctx.fillStyle = themeColor('waveform-speech');
+                ctx.shadowColor = themeColor('waveform-speech-glow');
                 ctx.shadowBlur = 4 * dpr;
             } else {
-                ctx.fillStyle = 'rgba(85, 102, 119, 0.35)';
+                ctx.fillStyle = themeColor('waveform-silence');
                 ctx.shadowColor = 'transparent';
                 ctx.shadowBlur = 0;
             }
@@ -223,7 +223,7 @@
             tCtx.globalAlpha = fadeIn * 0.92;
 
             // Text shadow for readability over waveform bars
-            tCtx.shadowColor = 'rgba(10, 14, 20, 0.85)';
+            tCtx.shadowColor = themeColor('transcript-shadow');
             tCtx.shadowBlur = 3 * dpr;
 
             // Speaker label (bold, colored)
@@ -234,7 +234,7 @@
 
             // Transcript text (normal, light)
             tCtx.font = normalFont;
-            tCtx.fillStyle = 'rgba(225, 232, 240, 0.9)';
+            tCtx.fillStyle = themeColor('transcript-text');
             tCtx.fillText(entry.text, x + entry.speakerLabelWidth + spacerAfterSpeaker, yCenter);
 
             tCtx.shadowBlur = 0;

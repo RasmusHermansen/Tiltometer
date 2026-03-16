@@ -23,9 +23,25 @@
 
     var MAX_TRANSCRIPTIONS = 50;
     var MAX_STREAM_TEXT = 50;
-    var SPEAKER_COLORS = ['#3fb950', '#58a6ff', '#a371f7', '#d29922', '#f85149', '#bc8cff', '#ff7b72', '#79c0ff'];
+    var SPEAKER_COLORS = null;
     var speakerColorIndex = {};
     var nextColorIdx = 0;
+
+    function getSpeakerColors() {
+        if (!SPEAKER_COLORS) {
+            SPEAKER_COLORS = [
+                themeColor('accent-green'),
+                themeColor('accent-blue'),
+                themeColor('accent-purple'),
+                themeColor('accent-yellow'),
+                themeColor('accent-red'),
+                themeColorAlpha('accent-purple', 0.75),
+                themeColorAlpha('accent-red', 0.85),
+                themeColorAlpha('accent-blue', 0.75)
+            ];
+        }
+        return SPEAKER_COLORS;
+    }
 
     function cleanupConnection() {
         if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
@@ -200,7 +216,8 @@
 
     function getSpeakerColor(speakerId) {
         if (!speakerColorIndex.hasOwnProperty(speakerId)) {
-            speakerColorIndex[speakerId] = SPEAKER_COLORS[nextColorIdx % SPEAKER_COLORS.length];
+            var colors = getSpeakerColors();
+            speakerColorIndex[speakerId] = colors[nextColorIdx % colors.length];
             nextColorIdx++;
         }
         return speakerColorIndex[speakerId];

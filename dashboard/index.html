@@ -297,6 +297,44 @@
         warn:  function(mod, msg) { console.warn('[Tilt:' + mod + '] ' + msg); },
         error: function(mod, msg, err) { console.error('[Tilt:' + mod + '] ' + msg, err || ''); }
     };
+
+    // CSS custom property reader with cache
+    (function() {
+        var cache = {};
+        var computedStyle = null;
+        function ensureStyle() {
+            if (!computedStyle) computedStyle = getComputedStyle(document.documentElement);
+            return computedStyle;
+        }
+        window.themeColor = function(name) {
+            if (cache[name]) return cache[name];
+            var val = ensureStyle().getPropertyValue('--' + name).trim();
+            cache[name] = val;
+            return val;
+        };
+        window.themeColorAlpha = function(name, alpha) {
+            var val = window.themeColor(name);
+            // If already rgba, replace alpha
+            var rgbaMatch = val.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+            if (rgbaMatch) {
+                return 'rgba(' + rgbaMatch[1] + ', ' + rgbaMatch[2] + ', ' + rgbaMatch[3] + ', ' + alpha + ')';
+            }
+            // Hex to rgba
+            var hex = val.replace('#', '');
+            if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+            var r = parseInt(hex.substring(0, 2), 16);
+            var g = parseInt(hex.substring(2, 4), 16);
+            var b = parseInt(hex.substring(4, 6), 16);
+            return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+        };
+        // Invalidate cache on media changes (e.g. theme switch)
+        if (window.matchMedia) {
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function() {
+                cache = {};
+                computedStyle = null;
+            });
+        }
+    })();
     </script>
     <script src="/audio.js"></script>
     <script src="/control.js"></script>

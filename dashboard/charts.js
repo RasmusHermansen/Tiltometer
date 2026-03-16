@@ -3,7 +3,23 @@
     'use strict';
 
     var EMOTIONS = ['confidence', 'excitement', 'encouragement', 'relief', 'anxiety', 'frustration', 'anger', 'confusion'];
-    var COLORS = ['#3fb950', '#58a6ff', '#a371f7', '#56d364', '#f85149', '#ff7b72', '#da3633', '#d29922'];
+    var COLORS = null;
+
+    function getColors() {
+        if (!COLORS) {
+            COLORS = [
+                themeColor('accent-green'),
+                themeColor('accent-blue'),
+                themeColor('accent-purple'),
+                themeColor('accent-green'),   // relief maps to green variant
+                themeColor('accent-red'),
+                themeColorAlpha('accent-red', 0.85),
+                themeColorAlpha('accent-red', 0.7),
+                themeColor('accent-yellow')
+            ];
+        }
+        return COLORS;
+    }
     var MAX_TIMELINE = 100;
 
     var radarChart = null;
@@ -30,12 +46,12 @@
                         beginAtZero: true,
                         max: 1,
                         ticks: { display: false },
-                        grid: { color: 'rgba(30, 42, 58, 0.8)' },
-                        angleLines: { color: 'rgba(30, 42, 58, 0.5)' },
-                        pointLabels: { color: '#8899aa', font: { size: 11 } }
+                        grid: { color: themeColor('chart-grid') },
+                        angleLines: { color: themeColor('chart-grid-light') },
+                        pointLabels: { color: themeColor('chart-label'), font: { size: 11 } }
                     }
                 },
-                plugins: { legend: { labels: { color: '#e1e8f0' } } }
+                plugins: { legend: { labels: { color: themeColor('chart-text') } } }
             }
         });
     }
@@ -62,9 +78,9 @@
                 scales: {
                     x: {
                         type: 'linear',
-                        title: { display: true, text: 'Time since start', color: '#8899aa' },
+                        title: { display: true, text: 'Time since start', color: themeColor('chart-label') },
                         ticks: {
-                            color: '#8899aa',
+                            color: themeColor('chart-label'),
                             callback: function(value) {
                                 var totalSec = Math.round(value);
                                 var min = Math.floor(totalSec / 60);
@@ -72,20 +88,20 @@
                                 return min + ':' + (sec < 10 ? '0' : '') + sec;
                             }
                         },
-                        grid: { color: 'rgba(30, 42, 58, 0.5)' }
+                        grid: { color: themeColor('chart-grid-light') }
                     },
                     y: {
-                        title: { display: true, text: 'Positivity Score', color: '#8899aa' },
-                        ticks: { color: '#8899aa' },
+                        title: { display: true, text: 'Positivity Score', color: themeColor('chart-label') },
+                        ticks: { color: themeColor('chart-label') },
                         grid: {
                             color: function(context) {
-                                if (context.tick && context.tick.value === 0) return 'rgba(88, 166, 255, 0.3)';
-                                return 'rgba(30, 42, 58, 0.5)';
+                                if (context.tick && context.tick.value === 0) return themeColor('chart-zero-line');
+                                return themeColor('chart-grid-light');
                             }
                         }
                     }
                 },
-                plugins: { legend: { labels: { color: '#e1e8f0' } } }
+                plugins: { legend: { labels: { color: themeColor('chart-text') } } }
             }
         });
 
@@ -116,7 +132,7 @@
                 var em = (data.emotions || []).find(function(x) { return x.emotion === e; });
                 return em ? Math.sqrt(em.score) : 0;
             });
-            var color = COLORS[idx % COLORS.length];
+            var color = getColors()[idx % getColors().length];
 
             var existing = radarChart.data.datasets.find(function(d) { return d.label === id; });
             if (existing) {
@@ -156,7 +172,7 @@
 
         // Update or add datasets
         ids.forEach(function(id, idx) {
-            var color = COLORS[idx % COLORS.length];
+            var color = getColors()[idx % getColors().length];
             var points = timelineData[id];
             var pointRadii = points.map(function(_, pi) {
                 return pi === points.length - 1 ? 5 : 2;

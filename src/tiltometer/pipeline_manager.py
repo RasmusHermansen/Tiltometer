@@ -446,6 +446,10 @@ class PipelineManager:
         if task.cancelled():
             return
 
+        # Cancel any prior handler to avoid orphaned tasks
+        if self._handler_task is not None and not self._handler_task.done():
+            self._handler_task.cancel()
+
         exc = task.exception()
         if exc is not None:
             self._handler_task = asyncio.ensure_future(

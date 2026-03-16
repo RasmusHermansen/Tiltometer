@@ -7,7 +7,10 @@ aggregated summaries. They are stateless and testable in isolation.
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 STOP_WORDS: frozenset[str] = frozenset(
     {
@@ -74,7 +77,7 @@ STOP_WORDS: frozenset[str] = frozenset(
 
 
 def compute_word_frequency(
-    events: list[dict[str, Any]],
+    events: Sequence[dict[str, Any]],
     min_length: int = 2,
     stop_words: frozenset[str] | None = None,
 ) -> list[tuple[str, int]]:
@@ -105,7 +108,7 @@ def compute_word_frequency(
 
 
 def compute_emotion_distribution(
-    events: list[dict[str, Any]],
+    events: Sequence[dict[str, Any]],
 ) -> dict[str, float]:
     """Compute emotion distribution as proportions across events.
 
@@ -135,7 +138,7 @@ def compute_emotion_distribution(
 
 
 def compute_speaker_stats(
-    events: list[dict[str, Any]],
+    events: Sequence[dict[str, Any]],
 ) -> dict[str, dict[str, Any]]:
     """Compute per-speaker statistics from sentiment events.
 
@@ -189,7 +192,7 @@ def compute_speaker_stats(
 
 
 def compute_influence_summary(
-    influence_events: list[dict[str, Any]],
+    influence_events: Sequence[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """Compute per-speaker influence summary from influence events.
 

@@ -37,11 +37,15 @@ from tiltometer.persistence.aggregations import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from tiltometer.influence.engine import InfluenceEngine
     from tiltometer.persistence.protocol import SessionRepository
     from tiltometer.pipeline_manager import PipelineManager
 
 MAX_TIMELINE_POINTS = 500
+MAX_UTTERANCES = 10_000
+MAX_INFLUENCE_EVENTS = 10_000
 
 
 class SessionState:
@@ -59,19 +63,26 @@ class SessionState:
         self.speakers: dict[str, SpeakerSchema] = {}
         self.timeline: deque[TimelinePointSchema] = deque(maxlen=MAX_TIMELINE_POINTS)
         self.start_time: float = time.time()
-        self.utterances: list[dict[str, Any]] = []
-        self.influence_events: list[dict[str, Any]] = []
+        self.utterances: deque[dict[str, Any]] = deque(maxlen=MAX_UTTERANCES)
+        self.influence_events: deque[dict[str, Any]] = deque(
+            maxlen=MAX_INFLUENCE_EVENTS
+        )
 
     def reset(self) -> None:
-        """Clear all session data for a fresh start."""
+        """Clear all session data for a fresh start.
+
+        Replaces collections rather than clearing in-place to prevent
+        dict-changed-during-iteration if a concurrent handler holds a
+        reference to the old collection.
+        """
         self.session_id = None
         self.audio_source = None
         self.started_at = None
         self.is_active = False
-        self.speakers.clear()
-        self.timeline.clear()
-        self.utterances.clear()
-        self.influence_events.clear()
+        self.speakers = {}
+        self.timeline = deque(maxlen=MAX_TIMELINE_POINTS)
+        self.utterances = deque(maxlen=MAX_UTTERANCES)
+        self.influence_events = deque(maxlen=MAX_INFLUENCE_EVENTS)
 
     async def on_sentiment(self, data: dict[str, Any]) -> None:
         """Update speaker state from sentiment event.
@@ -131,8 +142,8 @@ class SessionState:
 
 def _build_aggregation(
     session_id: str,
-    sentiment_events: list[dict[str, Any]],
-    influence_events: list[dict[str, Any]],
+    sentiment_events: Sequence[dict[str, Any]],
+    influence_events: Sequence[dict[str, Any]],
 ) -> SessionAggregationSchema:
     """Build aggregation response from raw event lists.
 

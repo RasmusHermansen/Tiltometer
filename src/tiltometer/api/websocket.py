@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import TYPE_CHECKING, Any
+
+from starlette.websockets import WebSocketDisconnect
 
 from tiltometer.events import (
     AUDIO_ACTIVITY,
@@ -80,8 +83,14 @@ class ConnectionManager:
         disconnected: list[WebSocket] = []
         for ws in self._connections:
             try:
-                await ws.send_text(text)
-            except (ConnectionError, OSError, RuntimeError) as exc:
+                await asyncio.wait_for(ws.send_text(text), timeout=5.0)
+            except (
+                ConnectionError,
+                OSError,
+                RuntimeError,
+                WebSocketDisconnect,
+                TimeoutError,
+            ) as exc:
                 logger.warning("WebSocket send failed: %s", exc)
                 disconnected.append(ws)
         for ws in disconnected:

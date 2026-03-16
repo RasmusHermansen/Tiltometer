@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -68,20 +69,22 @@ class PostgresRepository:
         self._database_url = settings.database_url
         self._pool: Any = None  # asyncpg.Pool
         self._ready = False
+        self._init_lock = asyncio.Lock()
 
     async def initialize(self) -> None:
         """Create connection pool and ensure tables exist.
 
         If a pool already exists, it is closed first to prevent orphaned
-        connections.
+        connections. Uses a lock to prevent concurrent initialization.
         """
-        if self._pool is not None:
-            await self._pool.close()
-        self._pool = await asyncpg.create_pool(self._database_url)
-        async with self._pool.acquire() as conn:
-            await conn.execute(CREATE_TABLES_SQL)
-        self._ready = True
-        logger.info("PostgresRepository initialized")
+        async with self._init_lock:
+            if self._pool is not None:
+                await self._pool.close()
+            self._pool = await asyncpg.create_pool(self._database_url)
+            async with self._pool.acquire() as conn:
+                await conn.execute(CREATE_TABLES_SQL)
+            self._ready = True
+            logger.info("PostgresRepository initialized")
 
     async def store_sentiment(
         self,

@@ -33,7 +33,7 @@ def create_control_router(manager: PipelineManager) -> APIRouter:
         Configured APIRouter with control endpoints.
     """
     router = APIRouter(prefix="/api")
-    _background_tasks: set[asyncio.Task[None]] = set()
+    _active_operation: asyncio.Task[None] | None = None
 
     @router.get("/devices", response_model=list[DeviceInfo])
     async def list_devices() -> list[DeviceInfo]:
@@ -112,28 +112,36 @@ def create_control_router(manager: PipelineManager) -> APIRouter:
     @router.post("/pipeline/start", response_model=PipelineStateResponse)
     async def start_pipeline() -> PipelineStateResponse:
         """Start the pipeline. Only when idle."""
+        nonlocal _active_operation
         if manager.state not in (PipelineState.IDLE, PipelineState.ERROR):
             raise HTTPException(
                 status_code=409,
                 detail=f"Cannot start pipeline in state {manager.state.value}",
             )
+        if _active_operation is not None and not _active_operation.done():
+            raise HTTPException(
+                status_code=409,
+                detail="Pipeline operation already in progress",
+            )
         # Start as background task so response returns immediately
-        task = asyncio.create_task(_start_pipeline(manager))
-        _background_tasks.add(task)
-        task.add_done_callback(_background_tasks.discard)
+        _active_operation = asyncio.create_task(_start_pipeline(manager))
         return PipelineStateResponse(state="starting", detail="Pipeline starting...")
 
     @router.post("/pipeline/stop", response_model=PipelineStateResponse)
     async def stop_pipeline() -> PipelineStateResponse:
         """Stop the pipeline. Only when running."""
+        nonlocal _active_operation
         if manager.state != PipelineState.RUNNING:
             raise HTTPException(
                 status_code=409,
                 detail=f"Cannot stop pipeline in state {manager.state.value}",
             )
-        task = asyncio.create_task(_stop_pipeline(manager))
-        _background_tasks.add(task)
-        task.add_done_callback(_background_tasks.discard)
+        if _active_operation is not None and not _active_operation.done():
+            raise HTTPException(
+                status_code=409,
+                detail="Pipeline operation already in progress",
+            )
+        _active_operation = asyncio.create_task(_stop_pipeline(manager))
         return PipelineStateResponse(state="stopping", detail="Pipeline stopping...")
 
     return router

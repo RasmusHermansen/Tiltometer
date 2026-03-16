@@ -66,6 +66,15 @@ class AudioSource(Protocol):
 
     AudioSource provides a unified interface for different audio
     input backends (Discord voice, local microphone, file replay, etc.).
+
+    Stream lifecycle varies by source type:
+    - **Eager sources** (file, microphone) create all streams during
+      connect() or get_streams(). Stream count is known upfront.
+    - **Dynamic sources** (Discord) may create streams lazily as
+      speakers join. get_streams() returns whatever exists so far.
+
+    Callers should call get_streams() after connect() completes.
+    For dynamic sources, new streams may appear on subsequent calls.
     """
 
     async def connect(self) -> None:
@@ -77,7 +86,10 @@ class AudioSource(Protocol):
         ...
 
     async def get_streams(self) -> list[AudioStream]:
-        """Return active audio streams from this source.
+        """Return currently active audio streams.
+
+        For eager sources, returns all streams. For dynamic sources,
+        may return an incomplete list that grows as speakers join.
 
         Returns:
             List of active AudioStream instances.

@@ -140,7 +140,7 @@ class DiscordAudioSource:
         self._connected = False
         logger.info("Discord audio source disconnected")
 
-    async def get_streams(self) -> list[Any]:
+    async def get_streams(self) -> list[DiscordAudioStream]:
         """Return active per-user audio streams.
 
         Returns:

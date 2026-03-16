@@ -52,8 +52,8 @@ Source code lives in `src/tiltometer/`. Key modules:
 
 ## Current state
 
-- **Phase:** SER Dashboard Integration Complete
-- **Last conversation:** 2026-03-15 — Surfaced SER in dashboard: toggle/model/device/alpha controls in pipeline modal, model badge (Text/Fused) on speaker rows, SER fields in API schemas, 3 new tests. 405 tests, mypy strict, ruff clean.
+- **Phase:** Dashboard Refactoring Complete
+- **Last conversation:** 2026-03-16 — Dashboard refactoring: bug fixes (WS JSON safety, fetch error handling, NaN guards), code quality (centralized logging, helper extraction, dead code removal), WebSocket robustness (heartbeat, timeout, bounded reconnect), accessibility (ARIA, focus trap, contrast, reduced-motion), CSS quality (.hidden class, specific transitions, XS breakpoint), theme unification (CSS custom properties for all colors). 5 commits, 405 tests, mypy strict, ruff clean.
 - **Next priority:** Discord live testing, multi-session support, session export/import.
 - **Tooling:** uv for environment management, ruff for formatting/linting (see Conventions)
 

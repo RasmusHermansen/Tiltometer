@@ -1,8 +1,8 @@
 # Implementation Status
 
-## Phase: SER Dashboard Integration
+## Phase: Dashboard Refactoring Complete
 
-Last updated: 2026-03-15 (405 tests)
+Last updated: 2026-03-16 (405 tests)
 
 ## Foundation
 
@@ -90,13 +90,13 @@ Last updated: 2026-03-15 (405 tests)
 
 | File | Status | Tests | Notes |
 |---|---|---|---|
-| `dashboard/index.html` | done | N/A | Live/Sessions tab nav, session browser panels, aggregation visualizations, session controls |
-| `dashboard/style.css` | done | N/A | Full visual overhaul + session browser styles, aggregation grid, tables |
-| `dashboard/sessions.js` | done | N/A | Session history browser, aggregation charts, tab switching |
-| `dashboard/app.js` | done | N/A | Keyed DOM reconciliation, FLIP leaderboard, data pulse, pipeline_state handler, model badge (Text/Fused) |
-| `dashboard/control.js` | done | N/A | Pipeline control panel: config form, start/stop, WebSocket state updates, SER toggle/model/device/alpha |
-| `dashboard/charts.js` | done | N/A | In-place dataset reconciliation, gradient fills, animation config |
-| `dashboard/audio.js` | done | N/A | Canvas scrolling waveform + per-speaker level meters |
+| `dashboard/index.html` | done | N/A | Live/Sessions tab nav, ARIA live regions, aria-hidden decorative SVGs, aria-modal, hidden utility class, themeColor utility |
+| `dashboard/style.css` | done | N/A | Full visual overhaul, .hidden utility, specific transitions, WCAG AA contrast, XS breakpoint, CSS color tokens, reduced-motion |
+| `dashboard/sessions.js` | done | N/A | Session history browser, aggregation charts, classList-based visibility |
+| `dashboard/app.js` | done | N/A | Keyed DOM reconciliation, FLIP leaderboard, heartbeat/reconnect, ARIA roles, theme-aware speaker colors, centralized logging |
+| `dashboard/control.js` | done | N/A | Pipeline control panel: focus trap, safe fetch error handling, safeInt/safeFloat, classList visibility |
+| `dashboard/charts.js` | done | N/A | In-place dataset reconciliation, CSS custom property colors, gradient fills |
+| `dashboard/audio.js` | done | N/A | Canvas scrolling waveform, CSS theme colors, detached-element guard |
 
 ## Persistence (Level 9)
 

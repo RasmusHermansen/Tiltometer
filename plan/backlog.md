@@ -1,6 +1,6 @@
 # Backlog (ordered by priority)
 
-Last updated: 2026-03-15
+Last updated: 2026-03-16
 
 ## Next Up
 
@@ -9,6 +9,15 @@ Last updated: 2026-03-15
 - Session export/import
 
 ## Completed
+
+### Dashboard Refactoring — 2026-03-16
+- Bug fixes: WebSocket JSON.parse try-catch + shape validation, non-JSON error response handling, safeInt/safeFloat helpers, detached DOM element guard
+- Code quality: removed dead code in charts.js, extracted createEmptyState/collectExistingElements/removeStaleElements helpers, centralized tiltLog logging
+- WebSocket robustness: client-side heartbeat (30s ping, 45s timeout), 10s connection timeout, bounded reconnect (50 attempts max) with click-to-retry
+- Accessibility: ARIA live regions, aria-hidden on decorative SVGs, aria-modal, role/aria-label on JS-generated elements, valence direction indicators, modal focus trap + focus restoration
+- CSS quality: .hidden utility class replacing inline display:none, specific transition properties, WCAG AA contrast fix, body line-height 1.5, XS breakpoint (576px), stronger reduced-motion
+- Theme unification: CSS custom properties for all canvas/chart colors, themeColor()/themeColorAlpha() JS utility, single source of truth in style.css
+- 5 commits, 405 tests, mypy strict, ruff clean
 
 ### SER Dashboard Integration — 2026-03-15
 - Added SER fields (`ser_enabled`, `ser_model_name`, `ser_device`, `ser_fusion_alpha`) to `PipelineConfigResponse` and `PipelineConfigUpdate`

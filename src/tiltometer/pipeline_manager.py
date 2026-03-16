@@ -30,12 +30,36 @@ from tiltometer.transcription.faster_whisper import FasterWhisperEngine
 from tiltometer.transcription.worker import TranscriptionWorker
 
 if TYPE_CHECKING:
+    import numpy as np
+
+    from tiltometer.analysis.protocol import SentimentResult
     from tiltometer.api.routes import SessionState
     from tiltometer.config import TiltometerSettings
     from tiltometer.persistence.protocol import SessionRepository
     from tiltometer.sources.base import AudioChunkMeta
+    from tiltometer.transcription.protocol import TranscriptionResult
 
 logger = logging.getLogger(__name__)
+
+_CONFIG_FIELDS: set[str] = {
+    "audio_source",
+    "microphone_device",
+    "whisper_model_size",
+    "whisper_device",
+    "whisper_compute_type",
+    "whisper_language",
+    "whisper_beam_size",
+    "whisper_initial_prompt",
+    "whisper_condition_on_previous_text",
+    "whisper_word_timestamps",
+    "whisper_repetition_penalty",
+    "sentiment_model_name",
+    "sentiment_device",
+    "ser_enabled",
+    "ser_model_name",
+    "ser_device",
+    "ser_fusion_alpha",
+}
 
 
 class PipelineState(enum.Enum):
@@ -78,6 +102,7 @@ class PipelineManager:
         self._worker: TranscriptionWorker | None = None
         self._influence: InfluenceEngine | None = None
         self._repo: SessionRepository | None = None
+        self._persistence_sub: PersistenceSubscription | None = None
         self._pipeline_task: asyncio.Task[None] | None = None
         self._handler_task: asyncio.Task[None] | None = None
 
@@ -244,7 +269,9 @@ class PipelineManager:
                 session_state = self._session_state
 
                 async def on_transcription(
-                    result: Any, meta: AudioChunkMeta, audio: Any
+                    result: TranscriptionResult,
+                    meta: AudioChunkMeta,
+                    audio: np.ndarray,
                 ) -> None:
                     if not session_state.is_active:
                         return
@@ -272,7 +299,8 @@ class PipelineManager:
 
                 await repo.initialize()
                 influence.subscribe()
-                _subscribe_persistence(self._event_bus, repo)
+                persistence_sub = PersistenceSubscription(self._event_bus, repo)
+                persistence_sub.subscribe()
 
                 # 6. Session start
                 initial_session_id = uuid4().hex
@@ -301,6 +329,7 @@ class PipelineManager:
                 self._fused_analyzer = fused
                 self._worker = worker
                 self._influence = influence
+                self._persistence_sub = persistence_sub
                 self._repo = repo
                 self._pipeline_task = pipeline_task
 
@@ -363,7 +392,9 @@ class PipelineManager:
         if self._ser_analyzer is not None:
             await self._ser_analyzer.shutdown()
 
-        # Unsubscribe influence
+        # Unsubscribe event handlers
+        if self._persistence_sub is not None:
+            self._persistence_sub.unsubscribe()
         if self._influence is not None:
             self._influence.unsubscribe()
 
@@ -411,6 +442,11 @@ class PipelineManager:
         except Exception:
             pass
         try:
+            if self._persistence_sub is not None:
+                self._persistence_sub.unsubscribe()
+        except Exception:
+            pass
+        try:
             if self._influence is not None:
                 self._influence.unsubscribe()
         except Exception:
@@ -431,6 +467,7 @@ class PipelineManager:
         self._fused_analyzer = None
         self._worker = None
         self._influence = None
+        self._persistence_sub = None
         self._repo = None
         self._pipeline_task = None
 
@@ -536,31 +573,11 @@ class PipelineManager:
         Returns:
             Dictionary of current settings values.
         """
-        return {
-            "audio_source": self._settings.audio_source,
-            "microphone_device": self._settings.microphone_device,
-            "whisper_model_size": self._settings.whisper_model_size,
-            "whisper_device": self._settings.whisper_device,
-            "whisper_compute_type": self._settings.whisper_compute_type,
-            "whisper_language": self._settings.whisper_language,
-            "whisper_beam_size": self._settings.whisper_beam_size,
-            "whisper_initial_prompt": self._settings.whisper_initial_prompt,
-            "whisper_condition_on_previous_text": (
-                self._settings.whisper_condition_on_previous_text
-            ),
-            "whisper_word_timestamps": self._settings.whisper_word_timestamps,
-            "whisper_repetition_penalty": self._settings.whisper_repetition_penalty,
-            "sentiment_model_name": self._settings.sentiment_model_name,
-            "sentiment_device": self._settings.sentiment_device,
-            "ser_enabled": self._settings.ser_enabled,
-            "ser_model_name": self._settings.ser_model_name,
-            "ser_device": self._settings.ser_device,
-            "ser_fusion_alpha": self._settings.ser_fusion_alpha,
-        }
+        return self._settings.model_dump(include=_CONFIG_FIELDS)
 
 
 def _build_sentiment_payload(
-    sentiment: Any, meta: AudioChunkMeta, session_id: str
+    sentiment: SentimentResult, meta: AudioChunkMeta, session_id: str
 ) -> dict[str, Any]:
     """Build event payload from sentiment result and audio metadata.
 
@@ -588,33 +605,48 @@ def _build_sentiment_payload(
     }
 
 
-def _subscribe_persistence(event_bus: EventBus, repo: SessionRepository) -> None:
-    """Wire persistence callbacks to event bus.
+class PersistenceSubscription:
+    """Manages persistence event bus subscriptions.
 
-    Args:
-        event_bus: The application event bus.
-        repo: Session repository for storing events.
+    Provides clean subscribe/unsubscribe lifecycle for persistence
+    callbacks, making them testable and properly cleanable.
     """
-    from tiltometer.events import INFLUENCE_UPDATED
 
-    async def _on_sentiment(data: dict[str, Any]) -> None:
-        await repo.store_sentiment(
+    def __init__(self, event_bus: EventBus, repo: SessionRepository) -> None:
+        self._event_bus = event_bus
+        self._repo = repo
+
+    def subscribe(self) -> None:
+        """Subscribe persistence callbacks to the event bus."""
+        from tiltometer.events import INFLUENCE_UPDATED
+
+        self._event_bus.subscribe(SENTIMENT_ANALYZED, self._on_sentiment)
+        self._event_bus.subscribe(INFLUENCE_UPDATED, self._on_influence)
+
+    def unsubscribe(self) -> None:
+        """Unsubscribe persistence callbacks from the event bus."""
+        from tiltometer.events import INFLUENCE_UPDATED
+
+        self._event_bus.unsubscribe(SENTIMENT_ANALYZED, self._on_sentiment)
+        self._event_bus.unsubscribe(INFLUENCE_UPDATED, self._on_influence)
+
+    async def _on_sentiment(self, data: dict[str, Any]) -> None:
+        """Handle sentiment.analyzed events."""
+        await self._repo.store_sentiment(
             data["speaker_id"],
             data,
             data["timestamp"],
             session_id=data.get("session_id"),
         )
 
-    async def _on_influence(data: dict[str, Any]) -> None:
-        await repo.store_influence(
+    async def _on_influence(self, data: dict[str, Any]) -> None:
+        """Handle influence.updated events."""
+        await self._repo.store_influence(
             data["speaker_id"],
             data,
             data["timestamp"],
             session_id=data.get("session_id"),
         )
-
-    event_bus.subscribe(SENTIMENT_ANALYZED, _on_sentiment)
-    event_bus.subscribe(INFLUENCE_UPDATED, _on_influence)
 
 
 async def _run_pipeline(pipeline: AudioPipeline, worker: TranscriptionWorker) -> None:

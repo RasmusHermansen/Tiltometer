@@ -28,7 +28,7 @@ from tiltometer.events import (
 )
 from tiltometer.influence.engine import InfluenceEngine
 from tiltometer.persistence.null import NullRepository
-from tiltometer.pipeline_manager import _subscribe_persistence
+from tiltometer.pipeline_manager import PersistenceSubscription
 from tiltometer.processing.pipeline import AudioPipeline
 from tiltometer.sources.file import FileAudioSource
 from tiltometer.transcription.protocol import TranscriptionResult
@@ -266,7 +266,7 @@ class TestFullPipelineE2E:
         assert stopped[0]["session_id"] == "test-123"
 
     async def test_persistence_receives_events(self) -> None:
-        """_subscribe_persistence wires repo to receive events."""
+        """PersistenceSubscription wires repo to receive events."""
         event_bus = EventBus()
         repo = NullRepository()
         await repo.initialize()
@@ -275,7 +275,8 @@ class TestFullPipelineE2E:
         repo.store_sentiment = AsyncMock()  # type: ignore[method-assign]
         repo.store_influence = AsyncMock()  # type: ignore[method-assign]
 
-        _subscribe_persistence(event_bus, repo)
+        sub = PersistenceSubscription(event_bus, repo)
+        sub.subscribe()
 
         sentiment_data = {
             "speaker_id": "alice",

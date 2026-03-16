@@ -71,7 +71,8 @@ class SileroVAD:
         import torch
 
         tensor = torch.from_numpy(window)
-        result: torch.Tensor = self._model(tensor, self._sample_rate)
+        with torch.no_grad():
+            result: torch.Tensor = self._model(tensor, self._sample_rate)
         return float(result.detach())
 
     def feed(

@@ -93,7 +93,8 @@ def create_app(
         await ws_manager.connect(websocket)
         try:
             while True:
-                await websocket.receive_text()  # keep alive
+                # Keep alive — silently ignore client pings
+                await websocket.receive_text()
         except WebSocketDisconnect:
             await ws_manager.disconnect(websocket)
 

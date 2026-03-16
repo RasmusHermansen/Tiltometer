@@ -14,6 +14,11 @@
 
     var reconnectDelay = 1000;
     var MAX_RECONNECT_DELAY = 30000;
+    var MAX_RECONNECT_ATTEMPTS = 50;
+    var reconnectAttempts = 0;
+    var heartbeatInterval = null;
+    var lastMessageTime = 0;
+    var connectTimeoutId = null;
     var previousRanks = {};
 
     var MAX_TRANSCRIPTIONS = 50;
@@ -22,30 +27,83 @@
     var speakerColorIndex = {};
     var nextColorIdx = 0;
 
+    function cleanupConnection() {
+        if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+        if (connectTimeoutId) { clearTimeout(connectTimeoutId); connectTimeoutId = null; }
+    }
+
+    function setConnectionStatus(className, text, clickable) {
+        var statusEl = document.getElementById('status');
+        statusEl.className = 'status ' + className;
+        var textEl = statusEl.querySelector('.status-text');
+        if (textEl) textEl.textContent = text;
+        if (clickable) {
+            statusEl.style.cursor = 'pointer';
+            statusEl.onclick = function() {
+                statusEl.style.cursor = '';
+                statusEl.onclick = null;
+                reconnectAttempts = 0;
+                reconnectDelay = 1000;
+                connect();
+            };
+        } else {
+            statusEl.style.cursor = '';
+            statusEl.onclick = null;
+        }
+    }
+
     function connect() {
         var protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
         var ws = new WebSocket(protocol + '//' + location.host + '/ws');
         state.ws = ws;
 
+        // Connection timeout — if onopen hasn't fired in 10s, force-close
+        connectTimeoutId = setTimeout(function() {
+            if (ws.readyState !== WebSocket.OPEN) {
+                tiltLog.warn('ws', 'Connection timeout');
+                ws.close();
+            }
+        }, 10000);
+
         ws.onopen = function() {
+            if (connectTimeoutId) { clearTimeout(connectTimeoutId); connectTimeoutId = null; }
             reconnectDelay = 1000;
-            var statusEl = document.getElementById('status');
-            statusEl.className = 'status connected';
-            var dot = statusEl.querySelector('.status-dot');
-            var text = statusEl.querySelector('.status-text');
-            if (text) text.textContent = 'Connected';
+            reconnectAttempts = 0;
+            lastMessageTime = Date.now();
+            setConnectionStatus('connected', 'Connected');
+
+            // Client-side heartbeat
+            heartbeatInterval = setInterval(function() {
+                // Send ping
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'ping' }));
+                }
+                // Check for stale connection (no message in 45s)
+                if (Date.now() - lastMessageTime > 45000) {
+                    tiltLog.warn('ws', 'No messages for 45s, forcing reconnect');
+                    ws.close();
+                }
+            }, 30000);
         };
 
         ws.onclose = function() {
-            var statusEl = document.getElementById('status');
-            statusEl.className = 'status disconnected';
-            var text = statusEl.querySelector('.status-text');
-            if (text) text.textContent = 'Disconnected';
+            cleanupConnection();
+            reconnectAttempts++;
+
+            if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+                setConnectionStatus('disconnected', 'Connection lost — click to retry', true);
+                tiltLog.warn('ws', 'Max reconnect attempts reached (' + MAX_RECONNECT_ATTEMPTS + ')');
+                return;
+            }
+
+            setConnectionStatus('disconnected', 'Disconnected');
             setTimeout(connect, reconnectDelay);
             reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
         };
 
         ws.onmessage = function(event) {
+            lastMessageTime = Date.now();
+
             var msg;
             try {
                 msg = JSON.parse(event.data);

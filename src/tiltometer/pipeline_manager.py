@@ -41,6 +41,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+_MODEL_INIT_TIMEOUT_S = 120  # seconds — detect stuck GPU or download
+
 _CONFIG_FIELDS: set[str] = {
     "audio_source",
     "microphone_device",
@@ -239,18 +241,20 @@ class PipelineManager:
                     on_audio_activity=on_audio_activity,
                 )
 
-                # 3. ML models
+                # 3. ML models (with timeout to detect stuck GPU/downloads)
                 await self._set_state(
                     PipelineState.STARTING, detail="Loading Whisper model..."
                 )
                 engine = FasterWhisperEngine(self._settings)
-                await engine.initialize()
+                async with asyncio.timeout(_MODEL_INIT_TIMEOUT_S):
+                    await engine.initialize()
 
                 await self._set_state(
                     PipelineState.STARTING, detail="Loading sentiment model..."
                 )
                 analyzer = HuggingFaceAnalyzer(self._settings)
-                await analyzer.initialize()
+                async with asyncio.timeout(_MODEL_INIT_TIMEOUT_S):
+                    await analyzer.initialize()
 
                 # 3b. Optional SER model + fusion
                 ser_analyzer: Wav2Vec2EmotionAnalyzer | None = None
@@ -260,7 +264,8 @@ class PipelineManager:
                         PipelineState.STARTING, detail="Loading SER model..."
                     )
                     ser_analyzer = Wav2Vec2EmotionAnalyzer(self._settings)
-                    await ser_analyzer.initialize()
+                    async with asyncio.timeout(_MODEL_INIT_TIMEOUT_S):
+                        await ser_analyzer.initialize()
                     fused = FusedAnalyzer(
                         analyzer, ser_analyzer, alpha=self._settings.ser_fusion_alpha
                     )

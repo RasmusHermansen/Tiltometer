@@ -171,9 +171,11 @@ class MicrophoneAudioSource:
             self._stream.close()
             self._stream = None
 
-        # Then send sentinel to unblock async consumer
+        # Then send sentinel to unblock async consumer and close queue
         if self._queue is not None:
             self._queue.sync_q.put(None)
+            self._queue.close()
+            await self._queue.wait_closed()
             self._queue = None
 
         self._connected = False
@@ -241,5 +243,6 @@ class MicrophoneAudioSource:
         """
         if status:
             logger.warning("Microphone callback status: %s", status)
-        if self._queue is not None:
-            self._queue.sync_q.put(indata.copy())
+        queue = self._queue  # local snapshot avoids TOCTOU with disconnect()
+        if queue is not None:
+            queue.sync_q.put(indata.copy())

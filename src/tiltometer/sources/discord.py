@@ -123,9 +123,12 @@ class DiscordAudioSource:
 
     async def disconnect(self) -> None:
         """Disconnect from voice and clean up."""
-        # Signal all streams to stop
+        # Signal all streams to stop and close queues
         for queue in self._queues.values():
             queue.sync_q.put(None)
+        for queue in self._queues.values():
+            queue.close()
+            await queue.wait_closed()
 
         if self._voice_client:
             self._voice_client.stop_recording()

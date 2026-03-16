@@ -292,11 +292,19 @@ class PostgresRepository:
             for row in rows
         ]
 
-    async def get_session_sentiment(self, session_id: str) -> list[dict[str, Any]]:
-        """Retrieve all sentiment events for a session.
+    async def get_session_sentiment(
+        self,
+        session_id: str,
+        *,
+        limit: int = 10_000,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Retrieve sentiment events for a session.
 
         Args:
             session_id: Session identifier.
+            limit: Maximum number of events to return.
+            offset: Number of events to skip.
 
         Returns:
             List of sentiment event dictionaries.
@@ -307,8 +315,10 @@ class PostgresRepository:
             rows = await conn.fetch(
                 "SELECT speaker_id, result_json, timestamp "
                 "FROM sentiment_events WHERE session_id = $1 "
-                "ORDER BY timestamp ASC",
+                "ORDER BY timestamp ASC LIMIT $2 OFFSET $3",
                 session_id,
+                limit,
+                offset,
             )
         return [
             {
@@ -319,11 +329,19 @@ class PostgresRepository:
             for row in rows
         ]
 
-    async def get_session_influence(self, session_id: str) -> list[dict[str, Any]]:
-        """Retrieve all influence snapshots for a session.
+    async def get_session_influence(
+        self,
+        session_id: str,
+        *,
+        limit: int = 10_000,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Retrieve influence snapshots for a session.
 
         Args:
             session_id: Session identifier.
+            limit: Maximum number of events to return.
+            offset: Number of events to skip.
 
         Returns:
             List of influence data dictionaries.
@@ -334,8 +352,10 @@ class PostgresRepository:
             rows = await conn.fetch(
                 "SELECT speaker_id, data_json, timestamp "
                 "FROM influence_snapshots WHERE session_id = $1 "
-                "ORDER BY timestamp ASC",
+                "ORDER BY timestamp ASC LIMIT $2 OFFSET $3",
                 session_id,
+                limit,
+                offset,
             )
         return [
             {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import deque
 from typing import TYPE_CHECKING, Any
 
 from tiltometer.events import INFLUENCE_UPDATED, SENTIMENT_ANALYZED, EventBus
@@ -34,12 +35,12 @@ class InfluenceEngine:
         self._ema_alpha = settings.influence_ema_alpha
         self._window_s = settings.influence_window_s
         self._speakers: dict[str, SpeakerInfluenceState] = {}
-        self._group_valence_history: list[tuple[float, float]] = []
+        self._group_valence_history: deque[tuple[float, float]] = deque()
 
     def reset(self) -> None:
         """Clear all speaker state and group history for a new session."""
         self._speakers.clear()
-        self._group_valence_history.clear()
+        self._group_valence_history = deque()
 
     def subscribe(self) -> None:
         """Subscribe to sentiment events on the event bus."""
@@ -134,9 +135,10 @@ class InfluenceEngine:
             current_time: Current unix timestamp.
         """
         cutoff = current_time - self._window_s
-        self._group_valence_history = [
-            (t, v) for t, v in self._group_valence_history if t >= cutoff
-        ]
+        while (
+            self._group_valence_history and self._group_valence_history[0][0] < cutoff
+        ):
+            self._group_valence_history.popleft()
 
     def get_speaker_scores(self) -> dict[str, dict[str, float]]:
         """Get current influence scores for all speakers.

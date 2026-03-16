@@ -26,15 +26,28 @@ _yaml_config_path: Path | None = None
 
 
 class YamlSettingsSource(PydanticBaseSettingsSource):
-    """Custom settings source that reads from a YAML file."""
+    """Custom settings source that reads from a YAML file.
+
+    Caches the YAML data on first access to avoid re-reading the file
+    for every field during settings construction.
+    """
+
+    def __init__(self, settings_cls: type[BaseSettings]) -> None:
+        super().__init__(settings_cls)
+        self._yaml_data: dict[str, Any] | None = None
+
+    def _get_yaml_data(self) -> dict[str, Any]:
+        if self._yaml_data is None:
+            self._yaml_data = _load_yaml(_yaml_config_path or Path("config.yaml"))
+        return self._yaml_data
 
     def get_field_value(self, field: Any, field_name: str) -> tuple[Any, str, bool]:
-        yaml_data = _load_yaml(_yaml_config_path or Path("config.yaml"))
+        yaml_data = self._get_yaml_data()
         val = yaml_data.get(field_name)
         return val, field_name, val is not None
 
     def __call__(self) -> dict[str, Any]:
-        return _load_yaml(_yaml_config_path or Path("config.yaml"))
+        return self._get_yaml_data()
 
 
 class TiltometerSettings(BaseSettings):

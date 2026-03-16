@@ -96,22 +96,38 @@ class NullRepository:
         """
         return []
 
-    async def get_session_sentiment(self, session_id: str) -> list[dict[str, Any]]:
+    async def get_session_sentiment(
+        self,
+        session_id: str,
+        *,
+        limit: int = 10_000,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
         """Return empty sentiment list.
 
         Args:
             session_id: Session identifier (ignored).
+            limit: Maximum number of events (ignored).
+            offset: Offset (ignored).
 
         Returns:
             Always an empty list.
         """
         return []
 
-    async def get_session_influence(self, session_id: str) -> list[dict[str, Any]]:
+    async def get_session_influence(
+        self,
+        session_id: str,
+        *,
+        limit: int = 10_000,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
         """Return empty influence list.
 
         Args:
             session_id: Session identifier (ignored).
+            limit: Maximum number of events (ignored).
+            offset: Offset (ignored).
 
         Returns:
             Always an empty list.

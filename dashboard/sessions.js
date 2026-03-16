@@ -13,7 +13,7 @@
                 renderSessionList(data);
             })
             .catch(function(err) {
-                console.error('Failed to fetch sessions:', err);
+                tiltLog.error('sessions', 'Failed to fetch sessions', err);
             });
     }
 
@@ -103,7 +103,7 @@
                 renderAggregations(data);
             })
             .catch(function(err) {
-                console.error('Failed to fetch aggregations:', err);
+                tiltLog.error('sessions', 'Failed to fetch aggregations', err);
             });
     }
 

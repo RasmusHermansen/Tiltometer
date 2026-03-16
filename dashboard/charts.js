@@ -97,7 +97,6 @@
     window.updateRadarChart = function(speakers) {
         if (!radarChart) return;
         var entries = Object.entries(speakers);
-        var existingLabels = radarChart.data.datasets.map(function(d) { return d.label; });
 
         // Reconcile datasets in place
         var newLabels = entries.map(function(e) { return e[0]; });
@@ -147,7 +146,6 @@
         if (timelineData[speakerId].length > MAX_TIMELINE) timelineData[speakerId].shift();
 
         var ids = Object.keys(timelineData);
-        var existingLabels = timelineChart.data.datasets.map(function(d) { return d.label; });
 
         // Remove datasets no longer present
         for (var i = timelineChart.data.datasets.length - 1; i >= 0; i--) {

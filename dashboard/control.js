@@ -91,7 +91,7 @@
                     openPipelineModal();
                 }
             })
-            .catch(function(err) { console.warn('Failed to fetch pipeline state:', err); });
+            .catch(function(err) { tiltLog.warn('control', 'Failed to fetch pipeline state: ' + err); });
     }
 
     function fetchConfig() {
@@ -100,7 +100,7 @@
             .then(function(data) {
                 applyConfigToForm(data);
             })
-            .catch(function(err) { console.warn('Failed to fetch pipeline config:', err); });
+            .catch(function(err) { tiltLog.warn('control', 'Failed to fetch pipeline config: ' + err); });
     }
 
     function fetchDevices() {
@@ -110,7 +110,7 @@
                 devices = data;
                 populateDeviceSelect(data);
             })
-            .catch(function(err) { console.warn('Failed to fetch devices:', err); });
+            .catch(function(err) { tiltLog.warn('control', 'Failed to fetch devices: ' + err); });
     }
 
     function fetchModels() {
@@ -120,7 +120,7 @@
                 models = data;
                 populateModelSelects(data);
             })
-            .catch(function(err) { console.warn('Failed to fetch models:', err); });
+            .catch(function(err) { tiltLog.warn('control', 'Failed to fetch models: ' + err); });
     }
 
     function populateDeviceSelect(devs) {

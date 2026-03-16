@@ -50,17 +50,17 @@
             try {
                 msg = JSON.parse(event.data);
             } catch (e) {
-                console.warn('[Tilt:ws] Malformed JSON:', e.message);
+                tiltLog.warn('ws', 'Malformed JSON: ' + e.message);
                 return;
             }
 
             // Validate message shape
             if (!msg || typeof msg.type !== 'string') {
-                console.warn('[Tilt:ws] Missing or invalid message type');
+                tiltLog.warn('ws', 'Missing or invalid message type');
                 return;
             }
             if (msg.type !== 'ping' && msg.type !== 'pong' && (typeof msg.data !== 'object' || msg.data === null)) {
-                console.warn('[Tilt:ws] Missing data for type:', msg.type);
+                tiltLog.warn('ws', 'Missing data for type: ' + msg.type);
                 return;
             }
 
@@ -234,6 +234,32 @@
         updateLeaderboard();
     }
 
+    // === Shared DOM Reconciliation Helpers ===
+    function collectExistingElements(container, attr) {
+        var map = {};
+        var children = container.querySelectorAll('[' + attr + ']');
+        for (var i = 0; i < children.length; i++) {
+            map[children[i].getAttribute(attr)] = children[i];
+        }
+        return map;
+    }
+
+    function removeStaleElements(existing, currentIds, animClass) {
+        for (var id in existing) {
+            if (currentIds.indexOf(id) === -1) {
+                var el = existing[id];
+                if (animClass) {
+                    el.classList.add(animClass);
+                    el.addEventListener('animationend', function() {
+                        if (this.parentNode) this.parentNode.removeChild(this);
+                    }, { once: true });
+                } else {
+                    el.remove();
+                }
+            }
+        }
+    }
+
     // === Keyed DOM Reconciliation for Speaker List ===
     function updateSpeakerList() {
         var el = document.getElementById('speaker-list');
@@ -243,22 +269,10 @@
         if (emptyState) emptyState.remove();
 
         var currentIds = Object.keys(state.speakers);
-        var existingEls = {};
-        var children = el.querySelectorAll('.speaker[data-speaker-id]');
-        for (var i = 0; i < children.length; i++) {
-            existingEls[children[i].getAttribute('data-speaker-id')] = children[i];
-        }
+        var existingEls = collectExistingElements(el, 'data-speaker-id');
 
         // Remove speakers no longer in state
-        for (var existingId in existingEls) {
-            if (currentIds.indexOf(existingId) === -1) {
-                var leaving = existingEls[existingId];
-                leaving.classList.add('leaving');
-                leaving.addEventListener('animationend', function() {
-                    if (this.parentNode) this.parentNode.removeChild(this);
-                }, { once: true });
-            }
-        }
+        removeStaleElements(existingEls, currentIds, 'leaving');
 
         // Update or add speakers
         for (var j = 0; j < currentIds.length; j++) {
@@ -338,23 +352,16 @@
         }
 
         // FLIP: record current positions
-        var existingEls = {};
+        var existingEls = collectExistingElements(el, 'data-speaker-id');
         var firstPositions = {};
-        var children = el.querySelectorAll('.leader[data-speaker-id]');
-        for (var c = 0; c < children.length; c++) {
-            var sid = children[c].getAttribute('data-speaker-id');
-            existingEls[sid] = children[c];
-            firstPositions[sid] = children[c].getBoundingClientRect();
+        for (var sid in existingEls) {
+            firstPositions[sid] = existingEls[sid].getBoundingClientRect();
         }
 
         var currentIds = sorted.map(function(e) { return e[0]; });
 
         // Remove old entries
-        for (var oldId in existingEls) {
-            if (currentIds.indexOf(oldId) === -1) {
-                existingEls[oldId].remove();
-            }
-        }
+        removeStaleElements(existingEls, currentIds);
 
         // Update or create entries
         for (var s = 0; s < sorted.length; s++) {
@@ -445,6 +452,23 @@
         previousRanks = newRanks;
     }
 
+    function createEmptyState(text) {
+        var emptyState = document.createElement('div');
+        emptyState.className = 'empty-state';
+        var eq = document.createElement('div');
+        eq.className = 'eq-bars';
+        for (var i = 0; i < 3; i++) {
+            var bar = document.createElement('div');
+            bar.className = 'eq-bar';
+            eq.appendChild(bar);
+        }
+        var label = document.createElement('span');
+        label.textContent = text;
+        emptyState.appendChild(eq);
+        emptyState.appendChild(label);
+        return emptyState;
+    }
+
     function handleSessionStarted(data) {
         // Clear all accumulated state
         state.speakers = {};
@@ -456,40 +480,14 @@
         var speakerList = document.getElementById('speaker-list');
         if (speakerList) {
             speakerList.innerHTML = '';
-            var emptyState = document.createElement('div');
-            emptyState.className = 'empty-state';
-            var eq = document.createElement('div');
-            eq.className = 'eq-bars';
-            for (var i = 0; i < 3; i++) {
-                var bar = document.createElement('div');
-                bar.className = 'eq-bar';
-                eq.appendChild(bar);
-            }
-            var label = document.createElement('span');
-            label.textContent = 'Waiting for speech\u2026';
-            emptyState.appendChild(eq);
-            emptyState.appendChild(label);
-            speakerList.appendChild(emptyState);
+            speakerList.appendChild(createEmptyState('Waiting for speech\u2026'));
         }
 
         // Reset DOM — leaderboard
         var leaderboard = document.getElementById('leaderboard');
         if (leaderboard) {
             leaderboard.innerHTML = '';
-            var emptyState2 = document.createElement('div');
-            emptyState2.className = 'empty-state';
-            var eq2 = document.createElement('div');
-            eq2.className = 'eq-bars';
-            for (var j = 0; j < 3; j++) {
-                var bar2 = document.createElement('div');
-                bar2.className = 'eq-bar';
-                eq2.appendChild(bar2);
-            }
-            var label2 = document.createElement('span');
-            label2.textContent = 'Waiting for data\u2026';
-            emptyState2.appendChild(eq2);
-            emptyState2.appendChild(label2);
-            leaderboard.appendChild(emptyState2);
+            leaderboard.appendChild(createEmptyState('Waiting for data\u2026'));
         }
 
         // Reset DOM — transcript entries
@@ -541,17 +539,17 @@
     window.startSession = function() {
         fetch('/api/session/start', { method: 'POST' })
             .then(function(res) {
-                if (!res.ok) return res.json().then(function(err) { console.warn('Start session failed:', err.detail); });
+                if (!res.ok) return res.json().then(function(err) { tiltLog.warn('session', 'Start failed: ' + err.detail); });
             })
-            .catch(function(err) { console.error('Start session error:', err); });
+            .catch(function(err) { tiltLog.error('session', 'Start error', err); });
     };
 
     window.stopSession = function() {
         fetch('/api/session/stop', { method: 'POST' })
             .then(function(res) {
-                if (!res.ok) return res.json().then(function(err) { console.warn('Stop session failed:', err.detail); });
+                if (!res.ok) return res.json().then(function(err) { tiltLog.warn('session', 'Stop failed: ' + err.detail); });
             })
-            .catch(function(err) { console.error('Stop session error:', err); });
+            .catch(function(err) { tiltLog.error('session', 'Stop error', err); });
     };
 
     connect();

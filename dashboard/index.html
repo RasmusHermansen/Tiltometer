@@ -290,6 +290,14 @@
         </div>
     </div>
 
+    <script>
+    // Centralized logging with module prefix
+    window.tiltLog = {
+        info:  function(mod, msg) { console.log('[Tilt:' + mod + '] ' + msg); },
+        warn:  function(mod, msg) { console.warn('[Tilt:' + mod + '] ' + msg); },
+        error: function(mod, msg, err) { console.error('[Tilt:' + mod + '] ' + msg, err || ''); }
+    };
+    </script>
     <script src="/audio.js"></script>
     <script src="/control.js"></script>
     <script src="/sessions.js"></script>

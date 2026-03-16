@@ -6,6 +6,7 @@
     var devices = [];
     var models = {};
     var modalOpen = false;
+    var previousFocus = null;
 
     function init() {
         fetchState();
@@ -23,12 +24,44 @@
 
     // === Modal open/close ===
 
+    function getModalFocusableElements() {
+        var modal = document.getElementById('pipeline-modal');
+        if (!modal) return [];
+        return Array.prototype.slice.call(
+            modal.querySelectorAll('button, [href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])')
+        ).filter(function(el) { return !el.disabled && el.offsetParent !== null; });
+    }
+
+    function trapFocus(e) {
+        if (e.key !== 'Tab') return;
+        var focusable = getModalFocusableElements();
+        if (focusable.length === 0) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+            if (document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            }
+        } else {
+            if (document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+            }
+        }
+    }
+
     function openPipelineModal() {
+        previousFocus = document.activeElement;
         var backdrop = document.getElementById('pipeline-modal-backdrop');
         var modal = document.getElementById('pipeline-modal');
         if (backdrop) backdrop.classList.add('open');
         if (modal) modal.classList.add('open');
         modalOpen = true;
+        document.addEventListener('keydown', trapFocus);
+        // Focus first focusable element
+        var focusable = getModalFocusableElements();
+        if (focusable.length > 0) focusable[0].focus();
     }
 
     function closePipelineModal() {
@@ -37,7 +70,9 @@
         if (backdrop) backdrop.classList.remove('open');
         if (modal) modal.classList.remove('open');
         modalOpen = false;
+        document.removeEventListener('keydown', trapFocus);
         sessionStorage.setItem('tilt_modal_dismissed', '1');
+        if (previousFocus && previousFocus.focus) previousFocus.focus();
     }
 
     function togglePipelineModal() {
@@ -208,8 +243,8 @@
         var micRow = document.getElementById('ctl-mic-row');
         var micLabel = document.getElementById('ctl-mic-row-label');
         var show = srcSel && srcSel.value === 'microphone';
-        if (micRow) micRow.style.display = show ? '' : 'none';
-        if (micLabel) micLabel.style.display = show ? '' : 'none';
+        if (micRow) micRow.classList.toggle('hidden', !show);
+        if (micLabel) micLabel.classList.toggle('hidden', !show);
     }
 
     function safeInt(value, fallback) {
@@ -356,8 +391,8 @@
             setHeaderDot('running');
             setHeaderStatus(buildHeaderSummary());
             // Modal: show stop, hide start, disable form
-            if (startBtn) startBtn.style.display = 'none';
-            if (stopBtn) stopBtn.style.display = '';
+            if (startBtn) startBtn.classList.add('hidden');
+            if (stopBtn) stopBtn.classList.remove('hidden');
             setStatus('Pipeline running');
             setFormDisabled(true);
             // Auto-close modal when pipeline starts running
@@ -367,21 +402,21 @@
             setHeaderDot('idle');
             setHeaderStatus('');
             // Modal: show start, hide stop, enable form
-            if (startBtn) startBtn.style.display = '';
-            if (stopBtn) stopBtn.style.display = 'none';
+            if (startBtn) startBtn.classList.remove('hidden');
+            if (stopBtn) stopBtn.classList.add('hidden');
             setStatus('Ready');
             setFormDisabled(false);
         } else if (data.state === 'starting' || data.state === 'stopping') {
             setStatus(data.detail || data.state + '...');
             setFormDisabled(true);
-            if (startBtn) startBtn.style.display = 'none';
+            if (startBtn) startBtn.classList.add('hidden');
         } else if (data.state === 'error') {
             // Header indicator
             setHeaderDot('error');
             setHeaderStatus('');
             // Modal: show start, hide stop, enable form for retry
-            if (startBtn) startBtn.style.display = '';
-            if (stopBtn) stopBtn.style.display = 'none';
+            if (startBtn) startBtn.classList.remove('hidden');
+            if (stopBtn) stopBtn.classList.add('hidden');
             setStatus('Error: ' + (data.error || 'Unknown error'), true);
             setFormDisabled(false);
         }

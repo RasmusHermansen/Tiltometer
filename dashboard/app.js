@@ -246,6 +246,8 @@
 
         var entry = document.createElement('div');
         entry.className = 'transcription-entry';
+        entry.setAttribute('role', 'article');
+        entry.setAttribute('aria-label', data.speaker_id + ': ' + data.text);
 
         var speaker = document.createElement('span');
         speaker.className = 'transcript-speaker';
@@ -361,6 +363,8 @@
                 var newRow = document.createElement('div');
                 newRow.className = 'speaker entering';
                 newRow.setAttribute('data-speaker-id', id);
+                newRow.setAttribute('role', 'listitem');
+                newRow.setAttribute('aria-label', id + ': ' + (data.primary_emotion || 'neutral') + ', valence ' + data.valence.toFixed(2));
 
                 var nameSpan = document.createElement('span');
                 nameSpan.className = 'name';
@@ -460,6 +464,8 @@
                 var newRow = document.createElement('div');
                 newRow.className = 'leader entering';
                 newRow.setAttribute('data-speaker-id', id);
+                newRow.setAttribute('role', 'listitem');
+                newRow.setAttribute('aria-label', 'Rank ' + (s + 1) + ': ' + id + ', score ' + data.dominance_score.toFixed(3));
 
                 var labelSpan = document.createElement('span');
                 labelSpan.className = 'leader-label';
@@ -574,8 +580,8 @@
         // Toggle buttons — show Stop, hide Start
         var stopBtn = document.getElementById('btn-stop-session');
         var startBtn = document.getElementById('btn-start-session');
-        if (stopBtn) stopBtn.style.display = '';
-        if (startBtn) startBtn.style.display = 'none';
+        if (stopBtn) stopBtn.classList.remove('hidden');
+        if (startBtn) startBtn.classList.add('hidden');
     }
 
     function handleSessionStopped(data) {
@@ -590,8 +596,8 @@
         // Toggle buttons — show Start, hide Stop
         var stopBtn = document.getElementById('btn-stop-session');
         var startBtn = document.getElementById('btn-start-session');
-        if (stopBtn) stopBtn.style.display = 'none';
-        if (startBtn) startBtn.style.display = '';
+        if (stopBtn) stopBtn.classList.add('hidden');
+        if (startBtn) startBtn.classList.remove('hidden');
     }
 
     window.startSession = function() {

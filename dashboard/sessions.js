@@ -95,7 +95,7 @@
         }
 
         var detail = document.getElementById('session-detail');
-        if (detail) detail.style.display = 'block';
+        if (detail) detail.classList.remove('hidden');
 
         fetch('/api/sessions/' + sessionId + '/aggregations')
             .then(function(r) { return r.json(); })
@@ -265,18 +265,14 @@
         }
 
         if (tab === 'live') {
-            if (liveView) liveView.style.display = '';
-            if (sessionsView) sessionsView.style.display = 'none';
+            if (liveView) liveView.classList.remove('hidden');
+            if (sessionsView) sessionsView.classList.add('hidden');
         } else {
-            if (liveView) liveView.style.display = 'none';
-            if (sessionsView) sessionsView.style.display = '';
+            if (liveView) liveView.classList.add('hidden');
+            if (sessionsView) sessionsView.classList.remove('hidden');
             fetchSessions();
         }
     };
 
-    // Initial state: sessions view hidden
-    document.addEventListener('DOMContentLoaded', function() {
-        var sessionsView = document.getElementById('sessions-view');
-        if (sessionsView) sessionsView.style.display = 'none';
-    });
+    // Initial state: sessions view hidden (set via class in HTML)
 })();

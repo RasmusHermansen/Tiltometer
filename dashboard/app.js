@@ -46,10 +46,26 @@
         };
 
         ws.onmessage = function(event) {
-            // Data pulse
+            var msg;
+            try {
+                msg = JSON.parse(event.data);
+            } catch (e) {
+                console.warn('[Tilt:ws] Malformed JSON:', e.message);
+                return;
+            }
+
+            // Validate message shape
+            if (!msg || typeof msg.type !== 'string') {
+                console.warn('[Tilt:ws] Missing or invalid message type');
+                return;
+            }
+            if (msg.type !== 'ping' && msg.type !== 'pong' && (typeof msg.data !== 'object' || msg.data === null)) {
+                console.warn('[Tilt:ws] Missing data for type:', msg.type);
+                return;
+            }
+
             triggerDataPulse();
 
-            var msg = JSON.parse(event.data);
             if (msg.type === 'sentiment') handleSentiment(msg.data);
             if (msg.type === 'influence') handleInfluence(msg.data);
             if (msg.type === 'audio_activity' && typeof handleAudioActivity === 'function') {

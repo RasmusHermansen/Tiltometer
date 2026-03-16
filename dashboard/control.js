@@ -212,13 +212,23 @@
         if (micLabel) micLabel.style.display = show ? '' : 'none';
     }
 
+    function safeInt(value, fallback) {
+        var n = parseInt(value, 10);
+        return isNaN(n) ? fallback : n;
+    }
+
+    function safeFloat(value, fallback) {
+        var n = parseFloat(value);
+        return isNaN(n) ? fallback : n;
+    }
+
     function getFormConfig() {
         var cfg = {};
         var src = document.getElementById('ctl-audio-source');
         if (src) cfg.audio_source = src.value;
         if (cfg.audio_source === 'microphone') {
             var dev = document.getElementById('ctl-mic-device');
-            if (dev && dev.value) cfg.microphone_device = parseInt(dev.value, 10);
+            if (dev && dev.value) cfg.microphone_device = safeInt(dev.value, 0);
         }
         var wm = document.getElementById('ctl-whisper-model');
         if (wm) cfg.whisper_model_size = wm.value;
@@ -229,7 +239,7 @@
         var wl = document.getElementById('ctl-whisper-language');
         if (wl) cfg.whisper_language = wl.value.trim() || null;
         var wb = document.getElementById('ctl-whisper-beam-size');
-        if (wb && wb.value) cfg.whisper_beam_size = parseInt(wb.value, 10);
+        if (wb && wb.value) cfg.whisper_beam_size = safeInt(wb.value, 5);
         var wp = document.getElementById('ctl-whisper-initial-prompt');
         if (wp) cfg.whisper_initial_prompt = wp.value.trim() || null;
         var wcond = document.getElementById('ctl-whisper-condition');
@@ -237,7 +247,7 @@
         var wwt = document.getElementById('ctl-whisper-word-ts');
         if (wwt) cfg.whisper_word_timestamps = wwt.checked;
         var wrp = document.getElementById('ctl-whisper-rep-penalty');
-        if (wrp && wrp.value) cfg.whisper_repetition_penalty = parseFloat(wrp.value);
+        if (wrp && wrp.value) cfg.whisper_repetition_penalty = safeFloat(wrp.value, 1.0);
         var sm = document.getElementById('ctl-sentiment-model');
         if (sm) cfg.sentiment_model_name = sm.value;
         var serCb = document.getElementById('ctl-ser-enabled');
@@ -248,7 +258,7 @@
             var serD = document.getElementById('ctl-ser-device');
             if (serD) cfg.ser_device = serD.value;
             var serA = document.getElementById('ctl-ser-alpha');
-            if (serA) cfg.ser_fusion_alpha = parseFloat(serA.value);
+            if (serA) cfg.ser_fusion_alpha = safeFloat(serA.value, 0.6);
         }
         return cfg;
     }
@@ -271,7 +281,11 @@
             body: JSON.stringify(cfg)
         })
         .then(function(res) {
-            if (!res.ok) return res.json().then(function(e) { throw new Error(e.detail || 'Config update failed'); });
+            if (!res.ok) return res.text().then(function(t) {
+                var detail = 'Config update failed';
+                try { detail = JSON.parse(t).detail || detail; } catch (_) {}
+                throw new Error(detail);
+            });
             return res.json();
         })
         .then(function() {
@@ -279,7 +293,11 @@
             return fetch('/api/pipeline/start', { method: 'POST' });
         })
         .then(function(res) {
-            if (!res.ok) return res.json().then(function(e) { throw new Error(e.detail || 'Start failed'); });
+            if (!res.ok) return res.text().then(function(t) {
+                var detail = 'Start failed';
+                try { detail = JSON.parse(t).detail || detail; } catch (_) {}
+                throw new Error(detail);
+            });
             return res.json();
         })
         .then(function(data) {
@@ -307,7 +325,11 @@
 
         fetch('/api/pipeline/stop', { method: 'POST' })
             .then(function(res) {
-                if (!res.ok) return res.json().then(function(e) { throw new Error(e.detail || 'Stop failed'); });
+                if (!res.ok) return res.text().then(function(t) {
+                    var detail = 'Stop failed';
+                    try { detail = JSON.parse(t).detail || detail; } catch (_) {}
+                    throw new Error(detail);
+                });
                 return res.json();
             })
             .then(function(data) {

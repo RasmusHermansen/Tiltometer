@@ -18,7 +18,8 @@
     var decayTimers = {};
     var lastSampleTime = 0;
     var sampleInterval = 100;
-    var fractionalOffset = 0;
+    var barWidthCSS = 0;          // CSS px per bar, cached for CSS transform
+    var fadeAnimating = false;     // tracks whether fade-in rAF loop is running
 
     // Shared state for cross-IIFE communication
     window.audioStreamState = { totalSamples: 0, bufferSize: BUFFER_SIZE };
@@ -37,7 +38,7 @@
         var ro = new ResizeObserver(function() { resizeCanvases(); });
         ro.observe(canvas.parentElement);
 
-        renderLoop();
+        scheduleRedraw();
     }
 
     function resizeCanvases() {
@@ -55,6 +56,17 @@
             tCanvas.height = h;
         }
 
+        // Cache CSS bar width for transform
+        barWidthCSS = rect.width / BUFFER_SIZE;
+
+        // Reset transforms on resize
+        canvas.style.transition = 'none';
+        canvas.style.transform = 'translateX(0)';
+        if (tCanvas) {
+            tCanvas.style.transition = 'none';
+            tCanvas.style.transform = 'translateX(0)';
+        }
+
         // Invalidate cached text widths on resize
         var entries = window.transcriptStream.entries;
         for (var i = 0; i < entries.length; i++) {
@@ -63,15 +75,36 @@
         }
     }
 
-    function renderLoop() {
-        // Compute fractional offset for smooth sub-sample scrolling
-        if (lastSampleTime > 0) {
-            var elapsed = performance.now() - lastSampleTime;
-            fractionalOffset = Math.min(elapsed / sampleInterval, 1.0);
-        }
+    function scheduleRedraw() {
         drawWaveform();
         drawTranscripts();
-        animFrameId = requestAnimationFrame(renderLoop);
+    }
+
+    function fadeLoop() {
+        // Check if any entries are still fading in
+        var now = performance.now();
+        var entries = window.transcriptStream.entries;
+        var stillFading = false;
+        for (var i = 0; i < entries.length; i++) {
+            if ((now - entries[i].createdAt) < FADE_IN_MS) {
+                stillFading = true;
+                break;
+            }
+        }
+        if (stillFading) {
+            drawTranscripts();
+            animFrameId = requestAnimationFrame(fadeLoop);
+        } else {
+            fadeAnimating = false;
+            animFrameId = null;
+        }
+    }
+
+    function ensureFadeLoop() {
+        if (!fadeAnimating) {
+            fadeAnimating = true;
+            animFrameId = requestAnimationFrame(fadeLoop);
+        }
     }
 
     function drawWaveform() {
@@ -99,11 +132,10 @@
 
         var barWidth = Math.max(1, (w / BUFFER_SIZE));
         var gap = Math.max(0.5, barWidth * 0.15);
-        var scrollOffset = fractionalOffset * barWidth;
 
         for (var i = 0; i < buffer.length; i++) {
             var sample = buffer[i];
-            var x = w - (buffer.length - i) * barWidth - scrollOffset;
+            var x = w - (buffer.length - i) * barWidth;
             if (x + barWidth < 0) continue;
 
             var level = Math.min(sample.rms * 5, 1);
@@ -168,8 +200,7 @@
         for (var i = 0; i < entries.length; i++) {
             var entry = entries[i];
             var age = totalSampleCount - entry.sampleIndex;
-            var scrollOff = fractionalOffset * barWidth;
-            var x = w - age * barWidth - scrollOff;
+            var x = w - age * barWidth;
 
             // Off-screen left — skip
             if (x + entry.cachedWidth < 0) continue;
@@ -230,6 +261,13 @@
         var id = data.speaker_id;
         var el = speakerMeters[id];
 
+        // Guard: skip if element is detached from DOM
+        if (el && !el.isConnected) {
+            delete speakerMeters[id];
+            if (decayTimers[id]) { clearTimeout(decayTimers[id]); delete decayTimers[id]; }
+            el = null;
+        }
+
         if (!el) {
             el = document.createElement('div');
             el.className = 'speaker-level';
@@ -289,6 +327,22 @@
         totalSampleCount++;
         window.audioStreamState.totalSamples = totalSampleCount;
 
+        // Redraw at fixed grid positions, then let CSS animate the slide
+        scheduleRedraw();
+        ensureFadeLoop();
+
+        // CSS transition: reset instantly, then animate
+        canvas.style.transition = 'none';
+        if (tCanvas) tCanvas.style.transition = 'none';
+        canvas.style.transform = 'translateX(0)';
+        if (tCanvas) tCanvas.style.transform = 'translateX(0)';
+        void canvas.offsetWidth;  // single reflow flushes both resets
+        var dur = Math.round(sampleInterval) + 'ms';
+        canvas.style.transition = 'transform ' + dur + ' linear';
+        if (tCanvas) tCanvas.style.transition = 'transform ' + dur + ' linear';
+        canvas.style.transform = 'translateX(' + (-barWidthCSS) + 'px)';
+        if (tCanvas) tCanvas.style.transform = 'translateX(' + (-barWidthCSS) + 'px)';
+
         // Update per-speaker meter
         updateSpeakerMeter(data);
     };
@@ -298,6 +352,20 @@
         totalSampleCount = 0;
         window.audioStreamState.totalSamples = 0;
         window.transcriptStream.entries.length = 0;
+
+        // Reset CSS transforms
+        if (canvas) {
+            canvas.style.transition = 'none';
+            canvas.style.transform = 'translateX(0)';
+        }
+        if (tCanvas) {
+            tCanvas.style.transition = 'none';
+            tCanvas.style.transform = 'translateX(0)';
+        }
+
+        // Cancel fade loop
+        if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+        fadeAnimating = false;
 
         // Clear speaker meters
         var container = document.getElementById('speaker-levels');
